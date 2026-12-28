@@ -32,6 +32,8 @@ class Arguments(unittest.TestCase):
         self.reject("--fps", "0")
         self.reject("--samples", "-1")
         self.reject("--theme", "unknown")
+        self.reject("--transparent")
+        self.reject("--skip-existing", "--overwrite")
         self.reject("missing.obj")
 
     def test_duplicate_names(self):
@@ -68,15 +70,17 @@ bpy.ops.wm.stl_export(filepath=os.path.abspath("d.stl"))
             cmd = ["-P", script, "--", "--size", "96x128", "--samples", "1",
                    "--fps", "4", "--seconds", "1", "--device", "cpu"]
             out = Path(d)/"renders"
-            run(*cmd, "--still", "--clay", "a.glb", "b.gltf", "c.obj", "d.stl")
+            run(*cmd, "--still", "--transparent", "--clay", "a.glb", "b.gltf", "c.obj", "d.stl")
             for name in "abcd":
                 data = (out/f"{name}.png").read_bytes()
                 self.assertEqual(struct.unpack(">II", data[16:24]), (96, 128))
+                self.assertEqual(data[25], 6)  # PNG truecolor with alpha
             run(*cmd, "--blend", "--reverse")
             self.assertIn(b"ftyp", (out/"ribbon.mp4").read_bytes()[:24])
             self.assertTrue((out/"ribbon.blend").is_file())
             before = (out/"ribbon.mp4").read_bytes()
             run(*cmd, success=False)
+            run(*cmd, "--blend", "--skip-existing")
             self.assertEqual(before, (out/"ribbon.mp4").read_bytes())
             run(str(out/"ribbon.blend"), "--python-expr", """
 import bpy, math

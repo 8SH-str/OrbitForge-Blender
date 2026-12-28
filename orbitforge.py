@@ -27,9 +27,14 @@ def options(argv):
     p.add_argument("--reverse", action="store_true")
     p.add_argument("--clay", action="store_true", help="replace imported materials")
     p.add_argument("--still", action="store_true", help="render a PNG instead of MP4")
+    p.add_argument("--transparent", action="store_true", help="hide the studio floor and world in stills")
     p.add_argument("--blend", action="store_true", help="also save editable project")
-    p.add_argument("--overwrite", action="store_true")
+    policy = p.add_mutually_exclusive_group()
+    policy.add_argument("--overwrite", action="store_true")
+    policy.add_argument("--skip-existing", action="store_true", help="skip completed output sets")
     a = p.parse_args(argv)
+    if a.transparent and not a.still:
+        p.error("--transparent requires --still (H.264 MP4 has no alpha channel)")
     try:
         a.width, a.height = map(int, a.size.lower().split("x"))
         if any(n % 2 or not 64 <= n <= 8192 for n in (a.width, a.height)):
@@ -158,8 +163,9 @@ def studio(scene, palette, args):
             point.interpolation = "LINEAR"
     scene.frame_start, scene.frame_end = 1, args.frames
     scene.frame_set(1)
-    bpy.ops.mesh.primitive_plane_add(size=2000, location=(0, 0, (lo.z-center.z)*scale-.035))
-    bpy.context.object.data.materials.append(material("Sweep", palette[0], .08, .53))
+    if not args.transparent:
+        bpy.ops.mesh.primitive_plane_add(size=2000, location=(0, 0, (lo.z-center.z)*scale-.035))
+        bpy.context.object.data.materials.append(material("Sweep", palette[0], .08, .53))
     scene.world = bpy.data.worlds.new("Ambient")
     scene.world.use_nodes = True
     scene.world.node_tree.nodes["Background"].inputs[0].default_value = (*palette[0], 1)
@@ -211,6 +217,11 @@ def configure(scene, args):
                 break
     r.resolution_x, r.resolution_y, r.resolution_percentage = args.width, args.height, 100
     r.fps, r.fps_base = args.fps, 1
+    if args.still:
+        r.image_settings.file_format = "PNG"
+        r.film_transparent = args.transparent
+        r.image_settings.color_mode = "RGBA" if args.transparent else "RGB"
+        return
     r.image_settings.file_format = "FFMPEG"
     r.ffmpeg.format, r.ffmpeg.codec = "MPEG4", "H264"
     r.ffmpeg.constant_rate_factor = "HIGH"
@@ -224,8 +235,12 @@ def main(args):
         name = path.stem if path else "ribbon"
         output = folder / (name + (".png" if args.still else ".mp4"))
         project = folder / (name + ".blend")
-        if not args.overwrite and (output.exists() or (args.blend and project.exists())):
-            raise FileExistsError(f"output exists for {name}, pass --overwrite to replace")
+        targets = [output, project] if args.blend else [output]
+        if args.skip_existing and all(f.is_file() and f.stat().st_size for f in targets):
+            print("Skipping:", output)
+            continue
+        if not args.overwrite and any(f.exists() for f in targets):
+            raise FileExistsError(f"output exists for {name}, use a new --out or --overwrite to replace")
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         palette = list(map(color, THEMES[args.theme]))
@@ -235,12 +250,11 @@ def main(args):
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             temp = Path(tmp) / output.name
             if args.blend:
-                scene.render.filepath = "//" + name + ".mp4"
+                scene.render.filepath = "//" + output.name
                 bpy.ops.file.pack_all()
                 bpy.ops.wm.save_as_mainfile(filepath=str(Path(tmp)/project.name), relative_remap=False)
             scene.render.filepath = str(temp)
             if args.still:
-                scene.render.image_settings.file_format = "PNG"
                 bpy.ops.render.render(write_still=True)
             else:
                 bpy.ops.render.render(animation=True)

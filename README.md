@@ -1,20 +1,38 @@
-# OrbitForge
+# OrbitForge · Blender 3D 模型转台动画与批量视频渲染
 
-**把静态 3D 模型批量渲染成循环展示视频。** 用 Blender 自带的 Python 和 Cycles 自动取景、布光、旋转、编码。可以留下一份可编辑的工程，改灯光或材质后继续渲染。
+**[下载 v1.0.0 启动器与源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v1.0.0/OrbitForge-1.0.0.zip) · [English guide](README.en.md) · [示例视频](ribbon.mp4) · [反馈问题](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
-**Turn static 3D models into looping product videos.** Blender handles framing, lighting, animation and H.264 encoding in one background process. No add-ons or external Python packages required.
+把 GLB、glTF、OBJ 或 STL 模型拖到启动器上，自动完成取景、布光和 360° 旋转，导出循环 MP4、透明背景 PNG 和可编辑的 Blender 工程。适合制作电商产品展示、3D 打印模型预览、竖屏短视频和作品集动图素材。
 
-![OrbitForge procedural ribbon turning under studio lights](preview.gif)
+**Batch render 360° product turntable videos and transparent PNGs with Blender Python and Cycles.** No add-ons or external Python packages required.
 
-[完整 720p 示例视频 / Full MP4](ribbon.mp4) · [下载这个分支 / Download ZIP](https://github.com/8SH-str/Public/archive/refs/heads/orbitforge.zip) · [English quick start](#english-quick-start)
+![Blender 自动生成的 360 度产品展示动画 / Procedural turntable loop](preview.gif)
 
 ## Windows 快速开始
 
-1. 安装或解压 Blender 4.3.2。下载本分支的 ZIP，解压到可写的目录。
-2. 双击 **Render.cmd**。如果没有自动找到 Blender，请在弹窗里选中 `blender.exe`。第一次渲染可能需要等待 GPU 内核加载。
-3. 打开 `renders`，查看 `ribbon.mp4` 和 `ribbon.blend`。也可以把一个或多个模型文件拖到 **Render.cmd** 上，每个模型单独输出一套文件。
+1. 准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/)，下载上面的 ZIP 并完整解压。
+2. 将一个或多个模型拖到下表中的启动器上。初次试用可以拖入随包附带的 [花瓶模型](examples/vase.obj)，也可以直接双击启动器渲染上方的环形雕塑。
+3. 如果弹出文件选择窗口，选择 `blender.exe`。等窗口显示“已完成”后打开对应目录。每个模型都会额外保存一份 `.blend` 工程。
 
-脚本自带的示例用 72 个圆角环组成半扭转结构。转台在第 1 帧和第 145 帧之间匀速旋转一圈，默认只输出前 144 帧，循环播放时不会在起点多停一帧。
+| 想得到的文件 | 拖到这个启动器 | 默认保存位置 |
+| --- | --- | --- |
+| 横屏展示视频 · 1280×720 | `Render.cmd` | `renders/` |
+| 竖屏短视频 · 1080×1920 | `竖屏视频.cmd` | `renders/vertical/` |
+| 透明背景封面 · 1080×1080 | `透明封面.cmd` | `renders/covers/` |
+
+默认视频为 6 秒、24 fps、无声 H.264 MP4。模型在第 1 帧到第 145 帧匀速转一圈，只输出前 144 帧，循环播放时起点不会多停一帧。
+
+## 同一模型的三种主题效果
+
+| midnight · 深蓝 | porcelain · 暖白 | ink · 紫色 |
+| :---: | :---: | :---: |
+| ![深蓝背景的花瓶](examples/midnight.png) | ![暖白背景的花瓶](examples/porcelain.png) | ![紫色花瓶](examples/ink.png) |
+
+在解压目录打开 PowerShell，运行下面的命令即可复现中间的花瓶。自带材质的模型默认保留原有材质，添加 `--clay` 即可改用主题配色。
+
+```powershell
+.\Render.cmd examples/vase.obj --theme porcelain --still --size 480x540 --samples 18 --out proof
+```
 
 ## 常用操作
 
@@ -52,17 +70,16 @@ blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- sample.stl
 | `--still` | 关闭 | 仅渲染首帧 PNG |
 | `--blend` | 命令行关闭，启动器开启 | 另存可编辑的动画工程 |
 | `--out` | renders | 指定输出目录 |
+| `--transparent` | 关闭 | 配合 `--still` 移除背景和地面，输出 RGBA PNG |
+| `--skip-existing` | 关闭 | 跳过已输出的模型，不能与覆盖模式同时使用 |
 | `--overwrite` | 关闭 | 允许覆盖同名输出。默认遇到冲突停止，先前完成的文件保留 |
 
-## English quick start
+## 常见问题
 
-Tested on Windows with Blender **4.3.2**. Download the branch ZIP above. Double-click `Render.cmd` for the built-in scene or drop static models onto it. Select your Blender executable when prompted, or set `BLENDER_EXE` to its full path. For a terminal demo, run from the project directory with Blender on PATH:
-
-```sh
-blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- --blend --samples 16
-```
-
-Find the silent MP4 and editable scene in `renders/`. Supply one or more GLB, glTF, OBJ or STL paths after the separator to render your assets. Use `--still` for PNG proofs, `--size 1080x1920` for portrait, or `--device cpu` if GPU rendering fails. Choose a new output folder with `--out` for each variation. Existing outputs are protected unless you pass `--overwrite`.
+- **任务被中断了？** 在原命令末尾加上 `--skip-existing`，跳过已有完整输出的模型。未完成的视频会从第一帧开始。该选项只检查文件存在且非空，修改参数后请换用新目录。
+- **同名文件冲突？** 默认保留原文件。换一个 `--out` 目录最简单。只想重新生成部分模型时，可以单独指定文件。
+- **想做透明背景视频？** 本工具的 MP4 不支持透明通道，`--transparent` 只能配合 `--still` 输出 PNG。
+- **找不到 Blender？** 可在 PowerShell 设置 `$env:BLENDER_EXE = 'D:\Blender\blender.exe'`，路径换成自己的，再运行启动器。
 
 ## 范围与测试 / Scope and tests
 
