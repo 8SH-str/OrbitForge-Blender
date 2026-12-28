@@ -1,0 +1,92 @@
+"""Run with python -m unittest -v. Set BLENDER_EXE to enable render tests."""
+from contextlib import redirect_stderr
+from io import StringIO
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import unittest
+
+import orbitforge as app
+
+
+class Arguments(unittest.TestCase):
+    def reject(self, *args):
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            app.options(args)
+
+    def test_loop_length(self):
+        self.assertEqual(app.options([]).frames, 144)
+        self.assertEqual(app.options(["--seconds", "2.5", "--fps", "30"]).frames, 75)
+
+    def test_portrait(self):
+        a = app.options(["--size", "720x1280"])
+        self.assertEqual((a.width, a.height), (720, 1280))
+
+    def test_invalid_options(self):
+        for size in ("1921x1080", "1x2", "0x720", "800x", "99999x720"):
+            self.reject("--size", size)
+        for value in ("0", "nan", "inf", "0.001"):
+            self.reject("--seconds", value)
+        self.reject("--fps", "0")
+        self.reject("--samples", "-1")
+        self.reject("--theme", "unknown")
+        self.reject("missing.obj")
+
+    def test_duplicate_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = [Path(d)/name for name in ("item.obj", "ITEM.glb")]
+            for f in files:
+                f.touch()
+            self.reject(*map(str, files))
+
+
+@unittest.skipUnless(os.getenv("BLENDER_EXE"), "set BLENDER_EXE for integration tests")
+class Render(unittest.TestCase):
+    def test_pipeline(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.environ["BLENDER_EXE"]
+            script = str(Path(app.__file__).resolve())
+            base = [exe, "-b", "--factory-startup", "--python-exit-code", "1"]
+
+            def run(*args, success=True):
+                proc = subprocess.run([*base, *args], cwd=d, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT, timeout=240)
+                self.assertEqual(proc.returncode == 0, success, proc.stdout[-2000:])
+
+            run("--python-expr", """
+import bpy, os
+bpy.ops.object.select_all(action='SELECT')
+bpy.ops.object.delete()
+bpy.ops.mesh.primitive_cube_add(location=(3, 0, -5))
+bpy.ops.export_scene.gltf(filepath=os.path.abspath("a.glb"))
+bpy.ops.export_scene.gltf(filepath=os.path.abspath("b.gltf"), export_format="GLTF_SEPARATE")
+bpy.ops.wm.obj_export(filepath=os.path.abspath("c.obj"))
+bpy.ops.wm.stl_export(filepath=os.path.abspath("d.stl"))
+""")
+            cmd = ["-P", script, "--", "--size", "96x128", "--samples", "1",
+                   "--fps", "4", "--seconds", "1", "--device", "cpu"]
+            out = Path(d)/"renders"
+            run(*cmd, "--still", "--clay", "a.glb", "b.gltf", "c.obj", "d.stl")
+            for name in "abcd":
+                data = (out/f"{name}.png").read_bytes()
+                self.assertEqual(struct.unpack(">II", data[16:24]), (96, 128))
+            run(*cmd, "--blend", "--reverse")
+            self.assertIn(b"ftyp", (out/"ribbon.mp4").read_bytes()[:24])
+            self.assertTrue((out/"ribbon.blend").is_file())
+            before = (out/"ribbon.mp4").read_bytes()
+            run(*cmd, success=False)
+            self.assertEqual(before, (out/"ribbon.mp4").read_bytes())
+            run(str(out/"ribbon.blend"), "--python-expr", """
+import bpy, math
+s = bpy.context.scene
+assert s.frame_end == 4
+for i in range(1, 6):
+    s.frame_set(i)
+    assert abs(s.objects["Turntable"].rotation_euler.z + (i-1)*math.pi/2) < 1e-5
+""")
+
+
+if __name__ == "__main__":
+    unittest.main()
