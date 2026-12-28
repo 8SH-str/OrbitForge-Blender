@@ -20,6 +20,11 @@ class Arguments(unittest.TestCase):
         self.assertEqual(app.options([]).frames, 144)
         self.assertEqual(app.options(["--seconds", "2.5", "--fps", "30"]).frames, 75)
 
+    def test_pasted_dimensions(self):
+        a = app.options(["--size", "1080 × 1920"])
+        self.assertEqual((a.width, a.height), (1080, 1920))
+        self.reject("--size", "1081×1920")
+
     def test_portrait(self):
         a = app.options(["--size", "720x1280"])
         self.assertEqual((a.width, a.height), (720, 1280))

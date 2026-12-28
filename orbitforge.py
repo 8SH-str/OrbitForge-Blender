@@ -36,7 +36,7 @@ def options(argv):
     if a.transparent and not a.still:
         p.error("--transparent requires --still (H.264 MP4 has no alpha channel)")
     try:
-        a.width, a.height = map(int, a.size.lower().split("x"))
+        a.width, a.height = map(int, a.size.lower().replace("×", "x").split("x"))
         if any(n % 2 or not 64 <= n <= 8192 for n in (a.width, a.height)):
             raise ValueError
     except ValueError:
