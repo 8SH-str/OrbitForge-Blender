@@ -231,6 +231,7 @@ def configure(scene, args):
 def main(args):
     folder = args.out.resolve()
     folder.mkdir(parents=True, exist_ok=True)
+    jobs = []
     for path in args.models or [None]:
         name = path.stem if path else "ribbon"
         output = folder / (name + (".png" if args.still else ".mp4"))
@@ -241,6 +242,10 @@ def main(args):
             continue
         if not args.overwrite and any(f.exists() for f in targets):
             raise FileExistsError(f"output exists for {name}, use a new --out or --overwrite to replace")
+        jobs.append((path, output, project))
+
+    # Catch conflicts anywhere in the batch before starting the first render.
+    for path, output, project in jobs:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         palette = list(map(color, THEMES[args.theme]))

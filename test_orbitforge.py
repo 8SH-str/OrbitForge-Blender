@@ -16,6 +16,18 @@ class Arguments(unittest.TestCase):
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             app.options(args)
 
+    def test_late_conflict_stops_before_blender(self):
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = [Path(folder) / name for name in ("a.obj", "b.obj")]
+            a.touch()
+            b.touch()
+            b.with_suffix(".blend").write_bytes(b"existing")
+            args = app.options([str(a), str(b), "--out", folder, "--blend", "--skip-existing"])
+            with self.assertRaisesRegex(FileExistsError, "output exists for b"):
+                app.main(args)
+            self.assertFalse(a.with_suffix(".mp4").exists())
+            self.assertEqual(b.with_suffix(".blend").read_bytes(), b"existing")
+
     def test_loop_length(self):
         self.assertEqual(app.options([]).frames, 144)
         self.assertEqual(app.options(["--seconds", "2.5", "--fps", "30"]).frames, 75)
