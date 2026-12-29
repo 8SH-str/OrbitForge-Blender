@@ -71,6 +71,7 @@ blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- sample.stl
 | `--blend` | 命令行关闭，启动器开启 | 另存可编辑的动画工程 |
 | `--out` | renders | 指定输出目录 |
 | `--transparent` | 关闭 | 配合 `--still` 移除背景和地面，输出 RGBA PNG |
+| `--dry-run` | 关闭 | 用 `python orbitforge.py -- --dry-run --still --blend --out preview` 预览输出路径和冲突。无需 Blender，不创建目录，不验证模型能否导入 |
 | `--skip-existing` | 关闭 | 跳过输出完整的模型。整批渲染前先检查文件冲突，若同名输出仅有一部分会中止，不能与覆盖模式同时使用 |
 | `--overwrite` | 关闭 | 允许覆盖同名输出。默认遇到冲突停止，先前完成的文件保留 |
 

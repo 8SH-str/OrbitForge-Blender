@@ -1,5 +1,5 @@
 """Run with python -m unittest -v. Set BLENDER_EXE to enable render tests."""
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import os
 from pathlib import Path
@@ -27,6 +27,31 @@ class Arguments(unittest.TestCase):
                 app.main(args)
             self.assertFalse(a.with_suffix(".mp4").exists())
             self.assertEqual(b.with_suffix(".blend").read_bytes(), b"existing")
+
+    def test_preview_creates_nothing_and_respects_skip(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "preview"
+            args = app.options(["--dry-run", "--out", str(out), "--still", "--blend", "--skip-existing"])
+            log = StringIO()
+            with redirect_stdout(log):
+                app.main(args)
+            self.assertFalse(out.exists())
+            self.assertIn("ribbon.png", log.getvalue())
+            self.assertIn("ribbon.blend", log.getvalue())
+            out.mkdir()
+            (out / "ribbon.png").write_bytes(b"old")
+            with self.assertRaises(FileExistsError):
+                app.main(args)
+            (out / "ribbon.blend").write_bytes(b"old")
+            with redirect_stdout(log):
+                app.main(args)
+            self.assertIn("Planned renders: 0", log.getvalue())
+
+    def test_overwrite_cannot_replace_directories(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "ribbon.mp4").mkdir()
+            with self.assertRaises(IsADirectoryError):
+                app.main(app.options(["--out", d, "--overwrite"]))
 
     def test_loop_length(self):
         self.assertEqual(app.options([]).frames, 144)

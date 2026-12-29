@@ -29,6 +29,7 @@ def options(argv):
     p.add_argument("--still", action="store_true", help="render a PNG instead of MP4")
     p.add_argument("--transparent", action="store_true", help="hide the studio floor and world in stills")
     p.add_argument("--blend", action="store_true", help="also save editable project")
+    p.add_argument("--dry-run", action="store_true", help="validate and preview outputs without rendering")
     policy = p.add_mutually_exclusive_group()
     policy.add_argument("--overwrite", action="store_true")
     policy.add_argument("--skip-existing", action="store_true", help="skip completed output sets")
@@ -197,7 +198,12 @@ def configure(scene, args):
     r.engine = "CYCLES"
     scene.cycles.samples = args.samples
     scene.cycles.max_bounces = 4
-    scene.cycles.use_denoising = True
+    # Some distribution builds ship Cycles without OpenImageDenoise.
+    try:
+        from _cycles import with_openimagedenoise
+    except ImportError:
+        with_openimagedenoise = True
+    scene.cycles.use_denoising = bool(with_openimagedenoise)
     r.use_persistent_data = True
     if args.device == "auto":
         prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -212,9 +218,12 @@ def configure(scene, args):
                     d.use = d.type == backend
                 scene.cycles.device = "GPU"
                 if backend == "OPTIX":
+                    scene.cycles.use_denoising = True
                     scene.cycles.denoiser = "OPTIX"
                 print("Cycles backend:", backend)
                 break
+    if not scene.cycles.use_denoising:
+        print("Denoising unavailable in this build. Consider increasing --samples.")
     r.resolution_x, r.resolution_y, r.resolution_percentage = args.width, args.height, 100
     r.fps, r.fps_base = args.fps, 1
     if args.still:
@@ -230,13 +239,17 @@ def configure(scene, args):
 
 def main(args):
     folder = args.out.resolve()
-    folder.mkdir(parents=True, exist_ok=True)
+    if folder.exists() and not folder.is_dir():
+        raise NotADirectoryError(folder)
     jobs = []
     for path in args.models or [None]:
         name = path.stem if path else "ribbon"
         output = folder / (name + (".png" if args.still else ".mp4"))
         project = folder / (name + ".blend")
         targets = [output, project] if args.blend else [output]
+        for target in targets:
+            if target.is_dir():
+                raise IsADirectoryError(target)
         if args.skip_existing and all(f.is_file() and f.stat().st_size for f in targets):
             print("Skipping:", output)
             continue
@@ -244,6 +257,15 @@ def main(args):
             raise FileExistsError(f"output exists for {name}, use a new --out or --overwrite to replace")
         jobs.append((path, output, project))
 
+    if args.dry_run:
+        for _, output, project in jobs:
+            print("Would render:", output)
+            if args.blend:
+                print("Would save:", project)
+        print(f"Planned renders: {len(jobs)}")
+        return
+
+    folder.mkdir(parents=True, exist_ok=True)
     # Catch conflicts anywhere in the batch before starting the first render.
     for path, output, project in jobs:
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -275,7 +297,8 @@ if __name__ == "__main__":
     if "--" not in sys.argv:
         raise SystemExit("Run: blender -b --factory-startup --python-exit-code 1 -P orbitforge.py --")
     args = options(sys.argv[sys.argv.index("--")+1:])
-    import bpy
-    if not bpy.app.background:
-        raise RuntimeError("Run in background mode (-b) to protect your current scene")
+    if not args.dry_run:
+        import bpy
+        if not bpy.app.background:
+            raise RuntimeError("Run in background mode (-b) to protect your current scene")
     main(args)
