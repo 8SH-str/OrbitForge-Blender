@@ -1,17 +1,38 @@
-# OrbitForge Studio · Blender 自动运镜与批量视频渲染
+# OrbitForge 3 · 一句话制作 Blender 视频
 
-**[下载 2.0 工作台及源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v2.0.0/OrbitForge-2.0.0.zip) · [English guide](README.en.md) · [12 秒渲染演示](docs/showreel.mp4) · [反馈问题](https://github.com/8SH-str/OrbitForge-Blender/issues)**
+**[下载 3.0 工作台与源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v3.0.0/OrbitForge-3.0.0.zip) · [看 6 秒林间下坡](docs/downhill.mp4) · [English](README.en.md) · [反馈](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
-用一句话挑选场景和镜头，在本地生成汽车展示、建筑漫游、森林公路第一人称视频和 3D 模型转台动画。可以在同一批次里混合多个场景，输出无声 MP4 或首帧 PNG，同时保留可编辑的 Blender 工程。
+![第一人称山地车沿晨雾林道下坡，画面下方可见车把和手套](docs/ride.png)
+
+## 第一次使用
+
+1. Windows 上准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/) 和带 Tkinter 的 Python 3.10+。完整解压 ZIP，双击 **工作台.cmd**。首次使用可能需要选择 `blender.exe`。
+2. 点击 **林间骑行** 或写一句“第一人称骑山地车穿过清晨的薄雾森林，快速下坡”。选电脑横屏或手机竖屏，第一次建议选 **6 秒试拍**。
+3. 点 **先看预览**。骑行会展示开头、途中和结尾。满意后点 **生成视频**。修改描述后请重新预览。
+4. 点击 **打开文件夹**。骑行视频是 `ride.mp4`，三维工程是 `final.blend`，音效单独存放在 `ride.wav`。其他场景的文件名跟随场景或模型名称。
+
+默认画质为 720p，点击设置可以更改画质、保存位置和 Blender 路径。骑行逐帧渲染需要额外的磁盘空间。生成工程后中断时，点 **继续上次骑行**，选择自己生成的任务文件夹。只补渲缺少或头尾损坏的图片。更改工程后请新建任务。
+
+### Codex 与本地模式
+
+- 如需 Codex 协助，安装并登录 [Codex CLI](https://developers.openai.com/codex/cli/)，确保终端能执行 `codex login status`。检测到 CLI 后默认勾选，可手动关闭。使用会占用相应额度，并向 Codex 发送描述、候选素材名称及预览图。程序从临时目录以只读方式请求结构化参数，不执行模型返回的代码。
+- **骑行**会选用真实扫描素材与程序化地形，组合泥路、树木、植被、天空和天气。预设包括日光、雾、夕阳、雨、雪。风声、胎噪根据速度和路面生成。车辆和手臂为简化模型，运动使用坡度、曲率与阻尼近似，未模拟全身、跳台或碰撞求解。
+- **物品展示**可让 Codex 从 Poly Haven 目录中选择一个匹配物品，例如“在摄影棚里旋转展示一只陶瓷花瓶”。仅支持带兼容 glTF 文件的模型。汽车、拱廊、风格化林道仍使用内置场景。Codex 可检查构图和曝光，最多修正一次并复查，无法保证任意描述都能实现。
+- **关闭 Codex** 可通过本地分类器选择场景。产品模式使用内置圆环。森林骑行首次仍需联网。若 Codex 连接失败，可以关闭勾选后重新预览。
+- 模型、纹理和环境光来自 [Poly Haven](https://polyhaven.com/)，许可为 [CC0](https://polyhaven.com/license)。项目使用 [Poly Haven API](https://polyhaven.com/our-api)，下载来源保存在任务目录的 `sources.json`。默认缓存为 `~/.cache/orbitforge/polyhaven`，可用 `ORBITFORGE_CACHE` 改位置。未随安装包分发原始素材。
+
+## 高级工作台
+
+需要导入自己的模型、指定采样数或批量渲染时，点右上角 **高级工作台**。高级工作台保留四种离线模板，输出无声视频。
 
 | 汽车展台 | 水岸拱廊 | 山林公路 |
 | :---: | :---: | :---: |
 | ![汽车环绕](docs/car.png) | ![建筑推进](docs/gallery.png) | ![第一人称森林公路](docs/forest.png) |
 | 环绕、推进、升高 | 推进、第一人称、升高 | 第一人称、推进、升高 |
 
-## Windows 中文工作台
+### 高级批量操作
 
-1. 准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/) 和带 Tkinter 的 Python 3.10+。解压完整 ZIP，双击 **工作台.cmd**，或在项目目录运行 `python studio.py`。如果 Blender 路径为空，点击“浏览”选择 `blender.exe`。
+1. 准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/) 和带 Tkinter 的 Python 3.10+。点击「高级工作台」，或在项目目录运行 `python studio.py`。如果 Blender 路径为空，点击“浏览”选择 `blender.exe`。
 2. 点击场景卡片，选好镜头、配色、分辨率和时长，点击“当前设置入队”。也可以直接试用下面三行描述，点击“识别描述并加入队列”。
 3. 核对队列。双击一行可载入参数，修改后重新入队并移除旧行。先勾选“仅首帧 PNG”试构图能节约时间，入队后再改设置不会改变已排队的任务。
 4. 点击“开始渲染”。每批生成一个独立目录，每项都有单独的输出子目录和日志。已完成任务标为绿色，失败项为红色。停止会终止当前渲染，保留已完成的文件，可能留下未完成的临时文件。

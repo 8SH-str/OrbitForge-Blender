@@ -1,8 +1,21 @@
-# OrbitForge Studio · Blender camera animation and batch video renderer
+# OrbitForge 3 · Blender video creation with optional Codex direction
 
-[简体中文](README.md) · [Download v2.0.0](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v2.0.0/OrbitForge-2.0.0.zip) · [12-second showreel](docs/showreel.mp4)
+[简体中文](README.md) · [Download 3.0](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v3.0.0/OrbitForge-3.0.0.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
-Render original procedural scenes or imported static models locally with Blender 4.3.2. Export silent H.264 MP4, a still PNG or an editable Blender scene.
+![First-person downhill ride in a misty pine forest](docs/ride.png)
+
+## Start here
+
+Use Windows, Blender 4.3.2 and Python 3.10+ with Tk. Extract the ZIP and run **工作台.cmd** or `python easy.py`. The UI is in Chinese. Enter a brief such as “First-person mountain bike ride down a misty forest trail.” Choose desktop landscape or phone portrait and the duration. Click **先看预览** to review the shot, then **生成视频** to render and **打开文件夹** to find the MP4. Settings (设置) include the Blender path, output folder and quality. The default is 720p.
+
+- **Optional Codex** uses the signed-in [Codex CLI](https://developers.openai.com/codex/cli/) for planning, catalog selection and preview review. The checkbox defaults on if the CLI is detected. It sends the brief, candidate names and preview images to Codex and consumes usage. A read-only CLI session returns constrained JSON. The app can retry framing, exposure or layout once. No model-generated code is run.
+- **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续上次骑行** and your own job folder containing final.blend. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
+- **Object turntables** can use Codex to pick a compatible glTF from the Poly Haven catalog. Other environments use fixed templates. Without Codex, scene selection runs locally and studio uses the built-in ribbon. The app cannot invent arbitrary new assets.
+- **Assets** come from [Poly Haven](https://polyhaven.com/our-api) under [CC0](https://polyhaven.com/license). First use of a ride requires network access even in local mode. See sources.json inside the job folder. Set ORBITFORGE_CACHE to move the default ~/.cache/orbitforge/polyhaven directory. Tests that specify a cache may download missing assets.
+
+## Advanced workspace
+
+Click **高级工作台** for the original offline batch queue with four scene templates, model import and silent MP4 output.
 
 | Car showroom | Waterfront gallery | Forest road |
 | :---: | :---: | :---: |
@@ -11,7 +24,7 @@ Render original procedural scenes or imported static models locally with Blender
 
 ## Desktop queue and offline text control
 
-The Chinese desktop app requires Python 3.10+ with Tk. Start **工作台.cmd** or run `python studio.py`. Locate Blender using 浏览. Select a card and click 当前设置入队 to queue a shot, or write one prompt per line and click 识别描述并加入队列. Check the results, then click 开始渲染. Each batch has its own folder, per-job logs and numbered output directories. 停止 interrupts the current job and may leave temporary files. Completed jobs stay on disk.
+The Chinese desktop app requires Python 3.10+ with Tk. Click 高级工作台 or run `python studio.py`. Locate Blender using 浏览. Select a card and click 当前设置入队 to queue a shot, or write one prompt per line and click 识别描述并加入队列. Check the results, then click 开始渲染. Each batch has its own folder, per-job logs and numbered output directories. 停止 interrupts the current job and may leave temporary files. Completed jobs stay on disk.
 
 The offline TF-IDF nearest-neighbour classifier routes English and Chinese descriptions to four templates. Rules parse supported camera moves, three color palettes, numeric duration, size and frame rate. The app increments the seed for each line. Review predictions before rendering. Unsupported details may be ignored. Prompts cannot invent new scenes or models. POV follows a predefined camera path.
 

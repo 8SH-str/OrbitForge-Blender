@@ -33,6 +33,8 @@ def options(argv):
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--samples", type=int, default=12)
     p.add_argument("--elevation", type=float, default=27)
+    p.add_argument("--exposure", type=float,default=0)
+    p.add_argument("--pitch", type=float,default=0)
     p.add_argument("--device", choices=["auto", "cpu"], default="auto")
     p.add_argument("--reverse", action="store_true")
     p.add_argument("--clay", action="store_true", help="replace imported materials")
@@ -299,6 +301,10 @@ def main(args):
             import locations
             locations.setup(scene, args)
         configure(scene, args)
+        scene.view_settings.exposure = args.exposure
+        if args.pitch:
+            scene.camera.data.shift_y += math.tan(math.radians(args.pitch)) * (
+                .7 if scene.camera.data.type=="ORTHO" else scene.camera.data.lens / 36)
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             temp = Path(tmp) / output.name
             if args.blend:
