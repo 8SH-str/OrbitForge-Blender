@@ -4,6 +4,10 @@ import math
 from pathlib import Path
 import sys
 import tempfile
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+MOTIONS = {"studio": ("orbit",), "car": ("orbit","dolly","crane"),
+           "gallery": ("dolly","pov","crane"), "forest": ("pov","dolly","crane")}
 
 FORMATS = {".glb", ".gltf", ".obj", ".stl"}
 THEMES = {
@@ -14,7 +18,13 @@ THEMES = {
 
 
 def options(argv):
-    p = argparse.ArgumentParser(description="Render model turntables in Blender 4.3")
+    from director import expand
+    argv = expand(argv)
+    p = argparse.ArgumentParser(description="Render OrbitForge scenes in Blender 4.3")
+    p.add_argument("--scene", choices=MOTIONS, default="studio")
+    p.add_argument("--motion", choices=["auto","orbit","dolly","crane","pov"], default="auto")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--prompt", help="offline scene description, explicit options take precedence")
     p.add_argument("models", nargs="*", type=Path, help="GLB, glTF, OBJ or STL")
     p.add_argument("--out", type=Path, default=Path("renders"))
     p.add_argument("--theme", choices=THEMES, default="midnight")
@@ -34,6 +44,12 @@ def options(argv):
     policy.add_argument("--overwrite", action="store_true")
     policy.add_argument("--skip-existing", action="store_true", help="skip completed output sets")
     a = p.parse_args(argv)
+    if a.motion == "auto":
+        a.motion = MOTIONS[a.scene][0]
+    if a.motion not in MOTIONS[a.scene]:
+        p.error(f"{a.scene} supports {MOTIONS[a.scene]}")
+    if a.scene != "studio" and (a.models or a.transparent or a.clay):
+        p.error("models, transparent PNG and clay require --scene studio")
     if a.transparent and not a.still:
         p.error("--transparent requires --still (H.264 MP4 has no alpha channel)")
     try:
@@ -64,6 +80,7 @@ def color(code):
 
 
 def material(name, rgb, metal=0, rough=.35):
+    import bpy
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgb, 1)
     m.use_nodes = True
@@ -247,7 +264,7 @@ def main(args):
             break
     jobs = []
     for path in args.models or [None]:
-        name = path.stem if path else "ribbon"
+        name = path.stem if path else ("ribbon" if args.scene=="studio" else args.scene)
         output = folder / (name + (".png" if args.still else ".mp4"))
         project = folder / (name + ".blend")
         targets = [output, project] if args.blend else [output]
@@ -275,8 +292,12 @@ def main(args):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         palette = list(map(color, THEMES[args.theme]))
-        import_model(path, palette, args.clay)
-        studio(scene, palette, args)
+        if args.scene == "studio":
+            import_model(path, palette, args.clay)
+            studio(scene, palette, args)
+        else:
+            import locations
+            locations.setup(scene, args)
         configure(scene, args)
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             temp = Path(tmp) / output.name

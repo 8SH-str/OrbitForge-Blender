@@ -1,12 +1,50 @@
-# OrbitForge · Blender 3D 模型转台动画与批量视频渲染
+# OrbitForge Studio · Blender 自动运镜与批量视频渲染
 
-**[下载 v1.0.0 启动器与源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v1.0.0/OrbitForge-1.0.0.zip) · [English guide](README.en.md) · [示例视频](ribbon.mp4) · [反馈问题](https://github.com/8SH-str/OrbitForge-Blender/issues)**
+**[下载 2.0 工作台及源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v2.0.0/OrbitForge-2.0.0.zip) · [English guide](README.en.md) · [12 秒渲染演示](docs/showreel.mp4) · [反馈问题](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
-把 GLB、glTF、OBJ 或 STL 模型拖到启动器上，自动完成取景、布光和 360° 旋转，导出循环 MP4、透明背景 PNG 和可编辑的 Blender 工程。适合制作电商产品展示、3D 打印模型预览、竖屏短视频和作品集动图素材。
+用一句话挑选场景和镜头，在本地生成汽车展示、建筑漫游、森林公路第一人称视频和 3D 模型转台动画。可以在同一批次里混合多个场景，输出无声 MP4 或首帧 PNG，同时保留可编辑的 Blender 工程。
 
-**Batch render 360° product turntable videos and transparent PNGs with Blender Python and Cycles.** No add-ons or external Python packages required.
+| 汽车展台 | 水岸拱廊 | 山林公路 |
+| :---: | :---: | :---: |
+| ![汽车环绕](docs/car.png) | ![建筑推进](docs/gallery.png) | ![第一人称森林公路](docs/forest.png) |
+| 环绕、推进、升高 | 推进、第一人称、升高 | 第一人称、推进、升高 |
 
-![Blender 自动生成的 360 度产品展示动画 / Procedural turntable loop](preview.gif)
+## Windows 中文工作台
+
+1. 准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/) 和带 Tkinter 的 Python 3.10+。解压完整 ZIP，双击 **工作台.cmd**，或在项目目录运行 `python studio.py`。如果 Blender 路径为空，点击“浏览”选择 `blender.exe`。
+2. 点击场景卡片，选好镜头、配色、分辨率和时长，点击“当前设置入队”。也可以直接试用下面三行描述，点击“识别描述并加入队列”。
+3. 核对队列。双击一行可载入参数，修改后重新入队并移除旧行。先勾选“仅首帧 PNG”试构图能节约时间，入队后再改设置不会改变已排队的任务。
+4. 点击“开始渲染”。每批生成一个独立目录，每项都有单独的输出子目录和日志。已完成任务标为绿色，失败项为红色。停止会终止当前渲染，保留已完成的文件，可能留下未完成的临时文件。
+
+```text
+环绕一辆青色跑车，横屏 6 秒
+夕阳下沿着建筑长廊推进，1280x720，5 秒
+第一人称穿越森林公路，竖屏 8 秒，24 帧
+```
+
+**文字控制的范围**：自带小型中英文 TF-IDF 近邻分类器，按示例语句识别四种场景，用规则提取镜头、色调、数字时长、分辨率和帧率。无需 API 密钥，文字留在本机。没有提及的参数沿用面板值，描述入队默认使用自动镜头，种子逐行递增。颜色映射到三套预设。识别可能出错，请查看队列。它只能组合已有模板，不能按任意提示生成新模型。第一人称沿预设路径前行，不含人物、车内或交互操控。
+
+## 命令行与镜头预设
+
+无需额外的系统 Python 即可用 Blender 直接渲染。请保留同目录下的 `director.py` 与 `locations.py`。
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- --prompt "第一人称穿过黄昏的森林公路，6秒" --seed 7 --blend --out ride
+blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- --scene car --motion crane --theme ink --out car-shot
+```
+
+| 场景 `--scene` | 支持镜头 `--motion`，第一项为自动选择 | 种子 `--seed` 的作用 |
+| --- | --- | --- |
+| car | orbit、dolly、crane | 改变起始角度 |
+| gallery | dolly、pov、crane | 改变铺装、植被与远山 |
+| forest | pov、dolly、crane | 改变路形、树林和远山 |
+| studio（默认） | orbit | 转台不使用种子 |
+
+手动命令行参数优先于描述。镜头与场景不匹配时会报错。仅转台支持外部模型、透明背景和统一材质。俯角设置只影响转台。仅转台与汽车环绕是完整循环。运行测试时可设置 `BLENDER_EXE` 为 Blender 完整路径，并设置 `ORBIT_GUI_TEST=1` 启用真实桌面队列测试。
+
+## 单独使用模型转台
+
+![Blender 自动生成的 360 度产品展示动画](preview.gif)
 
 ## Windows 快速开始
 
