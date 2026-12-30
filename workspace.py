@@ -5,7 +5,7 @@ import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from controls import Button, BG, BOX, PANEL, MINT, MUTED, WHITE, font
+from controls import Button, BG, BOX, PANEL, MINT, MUTED, WHITE, font, px
 import dispatch
 from library import CACHE, LEVELS, PROJECTS, VIDEOS, inventory, setup
 from movie import SCENES, write
@@ -38,7 +38,7 @@ class Workspace:
     def init_workspace(self):
         setup()
         self.live=None
-        self.loop_id=self.save_id=self.draw_id=None
+        self.loop_id=self.save_id=self.draw_id=self.refine_id=None
         self.queue_window=None
         self.output_dir=tk.StringVar(value=str(VIDEOS))
         self.device=dispatch.gpu()
@@ -79,7 +79,7 @@ class Workspace:
     def slider(self,parent,lo,hi,step,callback):
         value=tk.DoubleVar(parent,value=lo)
         scale=tk.Scale(parent,from_=lo,to=hi,resolution=step,showvalue=False,orient="horizontal",
-                        length=72,sliderlength=16,width=12,highlightthickness=0,bd=0,bg=MINT,
+                        length=px(72),sliderlength=px(16),width=px(12),highlightthickness=0,bd=0,bg=MINT,
                         troughcolor="#324654",activebackground=WHITE,variable=value)
         scale.value=value
         value.trace_add("write",lambda *_:callback(value.get()))
@@ -146,23 +146,29 @@ class Workspace:
         if not self.draw_id:
             self.draw_id=self.root.after_idle(self.draw_live)
 
-    def draw_live(self):
-        self.draw_id=None
+    def draw_live(self,fine=False):
+        if not fine:
+            self.draw_id=None
+        if self.refine_id:
+            self.root.after_cancel(self.refine_id)
+            self.refine_id=None
         if not self.live:
             return
         from PIL import ImageTk, Image
-        im=self.live.draw(self.idx,self.xform)
-        self.current=im
+        im=self.live.draw(self.idx,self.xform,fine=fine)
         factor=max(.01,min((self.stage.winfo_width()-2)/im.width,(self.stage.winfo_height()-2)/im.height))
         self.image=ImageTk.PhotoImage(im.resize((max(1,int(im.width*factor)),max(1,int(im.height*factor))),
-                                               Image.Resampling.BILINEAR))
+                                               Image.Resampling.LANCZOS if fine else Image.Resampling.BILINEAR))
         self.picture.configure(image=self.image)
+        self.badge.config(text="精细预览" if fine else "实时预览")
+        if not fine and not self.playing:
+            self.refine_id=self.root.after(180,self.draw_live,True)
         self.timer.config(text=f"{self.idx/self.live.meta['fps']:.1f} / {self.live.frames/self.live.meta['fps']:.0f} 秒")
 
     def seek_to(self,value):
-        if self.live and not self.restore:
+        if self.live and not self.restore and not self.advancing:
             self.idx=int(float(value))
-            if self.playing and not self.advancing:
+            if self.playing:
                 self.started=time.monotonic()-self.idx/self.live.meta["fps"]
             if not self.draw_id:
                 self.draw_id=self.root.after_idle(self.draw_live)
@@ -174,26 +180,37 @@ class Workspace:
         self.playbtn.title="暂停" if self.playing else "播放"
         self.playbtn.paint()
         if self.playing:
+            if self.refine_id:
+                self.root.after_cancel(self.refine_id)
+                self.refine_id=None
             self.started=time.monotonic()-self.idx/self.live.meta["fps"]
             self.tick()
         elif self.loop_id:
             self.root.after_cancel(self.loop_id)
             self.loop_id=None
+            self.refine_id=self.root.after(1,self.draw_live,True)
 
     def tick(self):
         if self.playing and self.live:
-            self.idx=int((time.monotonic()-self.started)*self.live.meta["fps"])%self.live.frames
+            now=time.monotonic()
+            fps=self.live.meta["fps"]
+            self.idx=int((now-self.started)*fps)%self.live.frames
             self.advancing=True
             self.seek.set(self.idx)
             self.advancing=False
-            self.loop_id=self.root.after(30,self.tick)
+            if self.draw_id:
+                self.root.after_cancel(self.draw_id)
+            self.draw_live()
+            # Keep the UI responsive even when the GPU needs longer than one frame.
+            wait=max(8,round(1000*(1/fps-(time.monotonic()-now))))
+            self.loop_id=self.root.after(wait,self.tick)
 
     def leave_live(self):
         if not self.live:
             return
         if self.playing:
             self.toggle()
-        for name in ("draw_id","save_id"):
+        for name in ("draw_id","save_id","refine_id"):
             ident=getattr(self,name)
             if ident:
                 self.root.after_cancel(ident)
@@ -218,9 +235,7 @@ class Workspace:
             self.job=job
             self.restore=True
             self.cover=None
-            self.desc.delete("1.0","end")
-            self.desc.insert("end",brief["text"])
-            self.desc.edit_modified(False)
+            self.set_texts(brief.get("original",brief["text"]),brief.get("draft",""),brief.get("use_draft",False))
             self.vertical.set(brief["vertical"])
             self.duration.set(brief["seconds"])
             self.ai.set(brief["codex"])
@@ -271,6 +286,7 @@ class Workspace:
             messagebox.showerror("无法提交",str(e),parent=self.root)
 
     def window(self,title,w,h):
+        w,h=px(w),px(h)
         win=tk.Toplevel(self.root,bg=PANEL)
         win.title("OrbitForge · "+title)
         win.geometry(f"{w}x{h}+{max(0,self.root.winfo_rootx()+40)}+{max(0,self.root.winfo_rooty()+45)}")
@@ -283,7 +299,7 @@ class Workspace:
         frame.pack(fill="both",expand=True,padx=18,pady=12)
         style=ttk.Style()
         style.theme_use("clam")
-        style.configure("Projects.Treeview",rowheight=36,font=font(13),foreground=WHITE,
+        style.configure("Projects.Treeview",rowheight=px(36),font=font(13),foreground=WHITE,
                         fieldbackground=BG,background=BG,borderwidth=0)
         style.map("Projects.Treeview",background=[("selected","#24594d")],foreground=[("selected",WHITE)])
         style.configure("Projects.Treeview.Heading",background=BOX,foreground=MUTED,
@@ -291,7 +307,7 @@ class Workspace:
         tv=ttk.Treeview(frame,columns=[x for x,w in cols],height=4,show="headings",style="Projects.Treeview",selectmode="browse")
         for key,width in cols:
             tv.heading(key,text=key)
-            tv.column(key,width=width,anchor="w",stretch=True)
+            tv.column(key,width=px(width),anchor="w",stretch=True)
         scroll=ttk.Scrollbar(frame,command=tv.yview)
         scroll.pack(side="right",fill="y")
         tv.config(yscrollcommand=scroll.set)

@@ -1,4 +1,4 @@
-# OrbitForge 3.1 · Blender video creation with optional Codex direction
+# OrbitForge 3.2 · Blender video creation with optional Codex direction
 
 [简体中文](README.md) · [Download current workspace](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
@@ -7,6 +7,8 @@
 Select a scene card to replace the brief and example image. Click the preview to enlarge it, press Esc to return and use 播放成片 to play the finished video.
 
 ## Start here
+
+**Codex 优化** sends the original brief to Codex for an editable Chinese rewrite. Editing the lower box selects that draft. Editing the upper box or clicking **改用原文** selects the original while keeping the draft. **采用此稿** selects it again. This optional rewrite uses Codex quota independently of the scene planning switch. Both texts are saved when you build a preview. Pausing switches to a 1080p preview with shadows and 4× MSAA on supported GPUs.
 
 Use Windows, Blender 4.3.2, OpenGL 3.3 and Python 3.10+ with Tk. Extract the ZIP, run `python -m pip install -r requirements.txt` and open **工作台.cmd** or run `python easy.py`. Enter a brief, pick the orientation and duration, then click **打开实时预览**. Drag to reframe, scroll to zoom, adjust brightness and scrub the timeline. The live view simplifies lighting, weather and geometry. **我的项目** reopens the saved scene and framing offline.
 

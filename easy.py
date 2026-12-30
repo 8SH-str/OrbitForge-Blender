@@ -9,7 +9,8 @@ import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from controls import BG, PANEL, BOX, EDGE, MINT, WHITE, MUTED, INK, Button, Toggle, font, icon, photo
-from movie import SCENES,write
+from controls import native_dpi,px
+from movie import write
 from studio import locate
 from workspace import Workspace, PROJECTS
 
@@ -25,13 +26,15 @@ SUGGEST = {
 class Easy(Workspace):
     def __init__(self,root):
         self.root = root
-        root.title("OrbitForge 3.1    ·    轻松创作")
+        root.title("OrbitForge 3.2    ·    轻松创作")
         root.configure(bg=BG)
-        root.minsize(910,650)
-        root.geometry(f"{min(1152,root.winfo_screenwidth()-36)}x{min(752,root.winfo_screenheight()-94)}")
+        root.minsize(px(910),px(650))
+        root.geometry(f"{min(px(1152),root.winfo_screenwidth()-36)}x{min(px(752),root.winfo_screenheight()-94)}")
         root.option_add("*Font",("Microsoft YaHei UI",10))
         self.worker = self.job = self.approved = None
-        self.state = tk.StringVar(value="先看预览，满意后再制作完整视频。")
+        self.state = tk.StringVar(value="输入想法后，点「Codex 优化」获取可编辑的描述。也可以直接用原文预览。")
+        self.use_draft=False
+        self.rewrite_dir=None
         self.tool = tk.StringVar(value=locate())
         self.base = tk.StringVar(value=str(PROJECTS))
         self.ai = tk.BooleanVar(value=bool(shutil.which("codex")))
@@ -51,7 +54,7 @@ class Easy(Workspace):
         self.stopped = False
         self.init_workspace()
 
-        top = tk.Frame(root,bg=BG,height=64)
+        top = tk.Frame(root,bg=BG,height=px(64))
         top.pack(fill="x",padx=24)
         top.pack_propagate(False)
         mark=tk.Canvas(top,bg=BG,height=38,width=40,highlightthickness=0)
@@ -71,47 +74,69 @@ class Easy(Workspace):
         tk.Frame(root,height=1,bg=EDGE).pack(fill="x")
         body=tk.Frame(root,bg=BG)
         body.pack(fill="both",expand=True,padx=24,pady=(18,12))
-        body.grid_columnconfigure(0,weight=0,minsize=368)
+        body.grid_columnconfigure(0,weight=0,minsize=px(368))
         body.grid_columnconfigure(1,weight=1)
         body.grid_rowconfigure(0,weight=1)
         self.left=left=tk.Frame(body,bg=PANEL,highlightthickness=1,highlightbackground=EDGE)
         left.grid(row=0,column=0,sticky="nsew")
         left.grid_propagate(False)
         left.columnconfigure(0,weight=1)
-        left.rowconfigure(1,weight=3,minsize=84)
-        left.rowconfigure(9,weight=1)
+        left.rowconfigure(1,weight=2,minsize=62)
+        left.rowconfigure(3,weight=3,minsize=76)
         def field(widget,row,top=0,bottom=0):
             widget.grid(row=row,column=0,sticky="nsew",padx=18,pady=(top,bottom))
 
         row=tk.Frame(left,bg=PANEL)
-        field(row,0,14,9)
-        self.label(row,"你想拍什么？",18,WHITE,True).pack(side="left")
-        Button(row,"清空",self.clear,52,28,"ghost",size=13).pack(side="right")
+        field(row,0,10,6)
+        self.label(row,"你的描述",16,WHITE,True).pack(side="left")
+        self.optimize=Button(row,"Codex 优化",self.rewrite,114,32,"normal","arrow",13)
+        self.optimize.pack(side="right")
+        Button(row,"清空",self.clear,54,28,"ghost",size=13).pack(side="right",padx=4)
         self.border=tk.Frame(left,bg=EDGE)
         field(self.border,1)
-        self.desc=tk.Text(self.border,wrap="char",height=3,width=12,relief="flat",bg=BG,bd=0,
-                          font=font(15),fg=WHITE,insertbackground=MINT,padx=12,pady=10,
-                          selectbackground="#265e54",spacing2=5,spacing3=5,undo=True)
+        self.desc=tk.Text(self.border,wrap="char",height=1,width=12,relief="flat",bg=BG,bd=0,
+                          font=font(15),fg=WHITE,insertbackground=MINT,padx=10,pady=6,
+                          selectbackground="#265e54",spacing2=3,spacing3=3,undo=True)
         self.desc.pack(fill="both",expand=True,padx=1,pady=1)
         self.desc.insert("1.0",SUGGEST[self.cover])
         self.desc.edit_modified(False)
         self.desc.bind("<<Modified>>",self.edited)
         self.desc.bind("<FocusIn>",lambda e:self.border.config(bg=MINT))
         self.desc.bind("<FocusOut>",lambda e:self.border.config(bg=EDGE))
-        field(self.label(left,"画面方向",14,WHITE,True),2,16,6)
-        field(self.options(left,self.vertical,[("电脑横屏",False,"monitor"),("手机竖屏",True,"phone")]),3)
-        field(self.label(left,"视频时长",14,WHITE,True),4,16,6)
-        field(self.options(left,self.duration,[(f"{s} 秒",s,"") for s in (6,12,20,30)]),5)
-        field(tk.Frame(left,height=1,bg=EDGE),6,17,10)
         row=tk.Frame(left,bg=PANEL)
-        field(row,7)
+        field(row,2,7,4)
+        self.label(row,"优化描述",16,WHITE,True).pack(side="left")
+        self.source_label=self.label(row,"",12,MINT)
+        self.source_label.pack(side="left",padx=10)
+        self.swap=Button(row,"改用原文",self.swap_source,84,28,"ghost",size=13)
+        self.swap.pack(side="right")
+        self.draft_border=tk.Frame(left,bg=EDGE)
+        field(self.draft_border,3)
+        self.draft=tk.Text(self.draft_border,wrap="char",height=1,width=12,relief="flat",bg=BG,bd=0,
+                           font=font(15),fg=WHITE,insertbackground=MINT,padx=10,pady=6,
+                           selectbackground="#265e54",spacing2=3,spacing3=3,undo=True)
+        self.draft.pack(fill="both",expand=True,padx=1,pady=1)
+        for box in (self.desc,self.draft):
+            self.scroll_text(box)
+        self.placeholder=self.label(self.draft,"优化稿会显示在这里，可直接修改。",13)
+        self.placeholder.config(bg=BG,cursor="xterm")
+        self.placeholder.bind("<Button-1>",lambda e:self.draft.focus_set())
+        self.draft.bind("<<Modified>>",self.edited)
+        self.draft.bind("<FocusIn>",lambda e:self.placeholder.place_forget())
+        self.draft.bind("<FocusOut>",lambda e:self.sync_source())
+        field(self.label(left,"画面方向",14,WHITE,True),4,10,4)
+        field(self.options(left,self.vertical,[("电脑横屏",False,"monitor"),("手机竖屏",True,"phone")]),5)
+        field(self.label(left,"视频时长",14,WHITE,True),6,9,4)
+        field(self.options(left,self.duration,[(f"{s} 秒",s,"") for s in (6,12,20,30)]),7)
+        row=tk.Frame(left,bg=PANEL)
+        field(row,8,9)
         self.label(row,"Codex 智能选景",15,WHITE,True).pack(side="left")
         Toggle(row,self.ai).pack(side="right")
         self.hint=self.label(left,"",12,MUTED)
-        self.hint.config(wraplength=315)
-        field(self.hint,8,3,3)
+        self.hint.config(wraplength=px(315))
+        field(self.hint,9,2,1)
         self.actions=tk.Frame(left,bg=PANEL)
-        field(self.actions,10,9,17)
+        field(self.actions,10,9,12)
         self.preview=Button(self.actions,"打开实时预览",self.try_shot,150,46,"primary","arrow",16)
         self.finish=Button(self.actions,"生成视频",self.render,148,46,"primary","play",16)
         self.stop=Button(self.actions,"停止任务",self.cancel,120,46,"normal","stop")
@@ -136,7 +161,7 @@ class Easy(Workspace):
         self.picture.bind("<Button-1>",lambda e:self.expand())
         self.stage.bind("<Configure>",self.request_fit)
         self.stage.bind("<Destroy>",self.cancel_fit)
-        details=tk.Frame(right,bg=BG,height=41)
+        details=tk.Frame(right,bg=BG,height=px(41))
         details.grid(row=2,column=0,sticky="ew",pady=(5,2))
         details.pack_propagate(False)
         self.subtitle=self.label(details,"",13)
@@ -162,13 +187,13 @@ class Easy(Workspace):
                 card.bind(event,lambda e,l=label,on=event in ("<Enter>","<FocusIn>"):self.paint_card(l,on))
 
         tk.Frame(root,bg=EDGE,height=1).pack(fill="x")
-        bottom=tk.Frame(root,bg=BG,height=50)
+        bottom=tk.Frame(root,bg=BG,height=px(50))
         bottom.pack(fill="x",padx=22)
         bottom.pack_propagate(False)
         self.dot=self.label(bottom,"●",12,MINT)
         self.dot.pack(side="left",padx=(0,9))
         self.info=tk.Label(bottom,bg=BG,fg=MUTED,textvariable=self.state,anchor="w",
-                           font=font(13),justify="left",wraplength=750)
+                           font=font(13),justify="left",wraplength=px(750))
         self.info.pack(side="left",fill="x",expand=True)
         self.progress=ttk.Progressbar(bottom,length=139,mode="indeterminate")
         self.path=self.cards[self.cover][1]
@@ -183,15 +208,25 @@ class Easy(Workspace):
     def layout(self,event):
         if event.widget!=self.root:
             return
-        compact=event.height<700
+        compact=event.height<px(700)
         if compact!=self.small:
             self.small=compact
-            self.strip.config(height=99 if compact else 124)
-            self.left.grid_rowconfigure(1,minsize=79 if compact else 110)
+            self.strip.config(height=px(99 if compact else 124))
+            self.left.grid_rowconfigure(1,minsize=px(62 if compact else 78))
 
     def label(self,parent,text,size=14,color=MUTED,bold=False):
         return tk.Label(parent,text=text,fg=color,bg=parent["bg"],justify="left",
                         font=font(size,bold),anchor="w",bd=0,padx=0,pady=0)
+
+    def scroll_text(self,box):
+        bar=ttk.Scrollbar(box.master,command=box.yview)
+        def update(first,last):
+            if float(first)<=0 and float(last)>=1:
+                bar.pack_forget()
+            elif not bar.winfo_manager():
+                bar.pack(side="right",fill="y",before=box,pady=1,padx=(0,1))
+            bar.set(first,last)
+        box.configure(yscrollcommand=update)
 
     def options(self,parent,var,choices):
         strip=tk.Frame(parent,bg=parent["bg"])
@@ -216,10 +251,10 @@ class Easy(Workspace):
         selected=label==self.cover
         c.delete("all")
         if getattr(c,"dims",None)!=(w,h):
-            c.photo=photo(path,w-4,h-32)
+            c.photo=photo(path,w-4,h-px(32))
             c.dims=(w,h)
-        c.create_image(w/2,(h-30)/2+1,image=c.photo)
-        c.create_text(w/2,h-16,text=label,font=font(13,selected),fill=MINT if selected else WHITE)
+        c.create_image(w/2,(h-px(30))/2+1,image=c.photo)
+        c.create_text(w/2,h-px(16),text=label,font=font(13,selected),fill=MINT if selected else WHITE)
         edge=MINT if selected else ("#8297a8" if hover else EDGE)
         c.create_rectangle(1,1,w-1,h-1,outline=edge,width=2 if selected else 1)
         if selected:
@@ -256,10 +291,14 @@ class Easy(Workspace):
         win.title(self.caption["text"]+"  ·  "+self.badge["text"])
         w,h=self.root.winfo_screenwidth()-90,self.root.winfo_screenheight()-120
         if self.live:
-            from PIL import ImageTk
-            win.photo=ImageTk.PhotoImage(self.current)
+            from PIL import ImageTk,Image
+            if self.playing:
+                self.toggle()
+            frame=self.live.draw(self.idx,self.xform,fine=True)
+            frame.thumbnail((w,h),Image.Resampling.LANCZOS)
+            win.photo=ImageTk.PhotoImage(frame)
         else:
-            win.photo=photo(self.path,min(w,1440),min(h,920))
+            win.photo=photo(self.path,min(w,1920),min(h,1080))
         picture=tk.Label(win,bg=BG,image=win.photo,cursor="hand2")
         picture.pack()
         picture.bind("<Button-1>",lambda e:win.destroy())
@@ -280,9 +319,7 @@ class Easy(Workspace):
             return
         self.leave_live()
         self.cover=label
-        self.desc.delete("1.0","end")
-        self.desc.insert("end","几何圆环产品转台展示" if label=="产品展示" and not self.ai.get() else SUGGEST[label])
-        self.desc.edit_modified(False)
+        self.set_texts("几何圆环产品转台展示" if label=="产品展示" and not self.ai.get() else SUGGEST[label])
         self.approved=None
         self.caption.config(text=label)
         self.show(self.cards[label][1])
@@ -295,20 +332,98 @@ class Easy(Workspace):
     def clear(self):
         if self.worker:
             return
-        self.desc.delete("1.0","end")
+        self.set_texts("")
+        self.changed()
         self.desc.focus_set()
 
+    def set_texts(self,original,draft="",use_draft=False):
+        for box,text in ((self.desc,original),(self.draft,draft)):
+            box.config(state="normal")
+            box.delete("1.0","end")
+            box.insert("1.0",text)
+            box.edit_reset()
+            box.edit_modified(False)
+        self.use_draft=bool(use_draft and draft.strip())
+        self.sync_source()
+
+    def sync_source(self):
+        available=bool(self.draft.get("1.0","end-1c").strip())
+        active=available and self.use_draft
+        self.source_label.config(text="预览使用此稿" if active else "预览使用原文",fg=MINT if active else MUTED)
+        self.draft_border.config(bg=MINT if active else EDGE)
+        self.swap.title="改用原文" if active else "采用此稿"
+        self.swap.active(available and not self.worker)
+        self.optimize.active(not self.worker and bool(self.desc.get("1.0","end-1c").strip()))
+        if self.draft.get("1.0","end-1c") or self.root.focus_get()==self.draft:
+            self.placeholder.place_forget()
+        else:
+            self.placeholder.place(x=11,y=10)
+
+    def swap_source(self):
+        if self.worker:
+            return
+        self.use_draft=not self.use_draft
+        self.changed()
+
     def edited(self,event):
-        if self.desc.edit_modified():
-            self.desc.edit_modified(False)
+        if event.widget.edit_modified():
+            event.widget.edit_modified(False)
+            self.use_draft=event.widget==self.draft and bool(self.draft.get("1.0","end-1c").strip())
+            self.changed()
+
+    def rewrite(self):
+        original=self.desc.get("1.0","end-1c").strip()
+        if self.worker or not original:
+            return
+        if not shutil.which("codex"):
+            self.state.set("未找到 Codex CLI。请安装并登录后重试，或直接编辑下方描述。")
+            return
+        try:
+            self.rewrite_dir=tempfile.TemporaryDirectory(prefix="OrbitForge-text-")
+            folder=Path(self.rewrite_dir.name)
+            write(folder/"brief.json",{"text":original})
+            self.return_mode=self.mode
+            self.start("rewrite",folder)
+        except OSError as e:
+            self.cleanup_rewrite()
+            self.state.set("无法启动 Codex 优化。"+str(e)[:100])
+
+    def cleanup_rewrite(self):
+        if self.rewrite_dir:
+            self.rewrite_dir.cleanup()
+            self.rewrite_dir=None
+
+    def finish_rewrite(self,code):
+        self.switch(self.return_mode)
+        if self.live:
+            self.badge.config(text="实时预览")
+        try:
+            if code or self.stopped:
+                self.state.set("已停止优化，原文和已有稿件保留。" if self.stopped else
+                               "优化失败，已保留原文和已有稿件。"+self.state.get()[:75])
+                return
+            text=json.loads((self.status_file.parent/"rewrite.json").read_bytes())["text"]
+            self.draft.edit_separator()
+            self.draft.replace("1.0","end-1c",text)
+            self.draft.edit_separator()
+            self.draft.edit_modified(False)
+            self.use_draft=True
+            self.draft.focus_set()
+            self.draft.see("1.0")
+            self.state.set("优化稿已填入下方，可直接修改。确认后点「打开实时预览」。")
+        except (OSError,ValueError,KeyError):
+            self.state.set("读取优化稿失败，请重试。")
+        finally:
+            self.cleanup_rewrite()
             self.changed()
 
     def changed(self,*args):
         if self.restore:
             return
+        self.sync_source()
         self.sync()
-        self.hint.config(text="开启后会发送描述，使用 Codex 额度。\n森林素材首次使用时需要联网下载。" if self.ai.get()
-                         else "本地匹配场景，不使用 Codex 额度。\n森林素材首次使用时需要联网下载。")
+        self.hint.config(text="优化和智能选景会发送对应描述并使用额度。" if self.ai.get()
+                         else "选景在本地完成。点击优化仍会调用 Codex。")
         if self.old_ai!=self.ai.get():
             self.old_ai=self.ai.get()
             label="产品展示"
@@ -316,7 +431,7 @@ class Easy(Workspace):
             c.dims=None
             self.cards[label]=(c,ROOT/"docs"/("vase.png" if self.old_ai else "studio.png"))
             self.paint_card(label)
-            if self.cover==label and not self.worker:
+            if self.cover==label and not self.worker and not self.draft.get("1.0","end-1c").strip():
                 self.example(label)
                 return
         if self.worker:
@@ -339,17 +454,19 @@ class Easy(Workspace):
         self.mode=mode
         self.badge.config(text={"idle":"示例画面","dirty":"上次预览","preview":"正在预览",
                                 "final":"正在生成","ready":"预览完成","done":"成片已保存",
-                                "error":"任务已停止"}[mode])
+                                "rewrite":"正在优化描述","error":"任务已停止"}[mode])
         for btn in [self.preview,self.finish,self.retry,self.watch,self.stop]:
             btn.pack_forget()
         self.finish.active(mode=="ready")
         self.desc.configure(state="disabled" if self.worker else "normal")
+        self.draft.configure(state="disabled" if self.worker else "normal")
+        self.sync_source()
         self.preview.active(mode not in ("preview","final"))
         self.progress.stop()
         self.progress.pack_forget()
         if mode in ("idle","dirty","error","preview"):
             self.context.pack(side="right")
-        if mode in ("preview","final"):
+        if mode in ("preview","final","rewrite"):
             self.stop.pack(fill="x")
             self.progress.config(mode="indeterminate")
             self.progress.pack(side="right")
@@ -390,7 +507,10 @@ class Easy(Workspace):
 
 
     def brief(self):
-        return dict(text=self.desc.get("1.0","end").strip(),codex=self.ai.get(),
+        original=self.desc.get("1.0","end-1c").strip()
+        draft=self.draft.get("1.0","end-1c").strip()
+        use=bool(self.use_draft and draft)
+        return dict(text=draft if use else original,original=original,draft=draft,use_draft=use,codex=self.ai.get(),
                     seconds=self.duration.get(),vertical=self.vertical.get(),quality="normal")
 
     def ready(self):
@@ -408,7 +528,8 @@ class Easy(Workspace):
             return
         brief = self.brief()
         if asset_id:
-            brief.update(text="产品转台展示 "+asset_id,codex=False,asset_id=asset_id)
+            name="产品转台展示 "+asset_id
+            brief.update(text=name,original=name,draft="",use_draft=False,codex=False,asset_id=asset_id)
         if not brief["text"]:
             self.state.set("写一句想拍的画面，或者点击一个例子。")
             return
@@ -451,15 +572,16 @@ class Easy(Workspace):
         self.context.pack_forget()
         self.start("final")
 
-    def start(self,action):
+    def start(self,action,folder=None):
+        folder=folder or self.job
         self.stopped=False
         self.action = action
         self.state.set("准备中…")
-        self.status_file = self.job/"status.json"
+        self.status_file = folder/"status.json"
         write(self.status_file,{"message":"准备中…"})
-        with (self.job/"worker.log").open("ab") as log:
+        with (folder/"worker.log").open("ab") as log:
             self.worker = subprocess.Popen([sys.executable,"-X","utf8",str(ROOT/"movie.py"),
-                               str(self.job),self.tool.get(),action],cwd=ROOT,stdout=log,
+                               str(folder),self.tool.get(),action],cwd=ROOT,stdout=log,
                                stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         self.switch("preview" if action=="layout" else action)
         self.root.after(400,self.poll)
@@ -481,6 +603,9 @@ class Easy(Workspace):
             return
         code = self.worker.returncode
         self.worker = None
+        if self.action=="rewrite":
+            self.finish_rewrite(code)
+            return
         if code:
             self.switch("error")
             self.state.set("已停止当前任务。" if self.stopped else "生成失败。"+self.state.get()[:72]+"  请查看任务文件夹。")
@@ -518,10 +643,14 @@ class Easy(Workspace):
             return
         self.leave_live()
         self.cancel()
+        if self.rewrite_dir and self.worker:
+            self.worker.wait()
+            self.cleanup_rewrite()
         self.root.destroy()
 
 
 if __name__=="__main__":
+    native_dpi()
     app = tk.Tk()
     Easy(app)
     app.mainloop()

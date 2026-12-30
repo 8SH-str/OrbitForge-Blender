@@ -6,10 +6,28 @@ import math
 BG, PANEL, BOX, EDGE = "#101317", "#181d23", "#222931", "#313a44"
 WHITE, MUTED, MINT, INK = "#f1f5f7", "#a4b1bf", "#71e5be", "#092b25"
 FONT = "Microsoft YaHei UI"
+SCALE = 1.
+
+
+def native_dpi():
+    """Opt into native Windows pixels before Tk creates any windows."""
+    import sys
+    if sys.platform=="win32":
+        import ctypes
+        global SCALE
+        user=ctypes.windll.user32
+        user.SetProcessDPIAware()
+        if hasattr(user,"GetDpiForSystem"):
+            SCALE=max(1.,min(user.GetDpiForSystem()/96,2.,(user.GetSystemMetrics(1)-88)/650,
+                             (user.GetSystemMetrics(0)-36)/910))
+
+
+def px(value):
+    return round(value*SCALE)
 
 
 def font(size=14, bold=False):
-    return FONT, -size, "bold" if bold else "normal"
+    return FONT, -px(size), "bold" if bold else "normal"
 
 
 def rect(c,x,y,x2,y2,r,fill,edge=None,width=1):
@@ -67,7 +85,7 @@ def icon(c,name,x,y,color):
 
 class Button(tk.Canvas):
     def __init__(self,parent,title,cmd,width=96,height=36,kind="normal",symbol="",size=14):
-        super().__init__(parent,bg=parent["bg"],width=width,height=height,
+        super().__init__(parent,bg=parent["bg"],width=px(width),height=px(height),
                          bd=0,highlightthickness=0,takefocus=1,cursor="hand2")
         self.title,self.cmd,self.kind,self.symbol=title,cmd,kind,symbol
         self.size=size
@@ -134,12 +152,13 @@ class Toggle(Button):
         rect(self,2,3,46,25,11,MINT if on else "#4a5662",WHITE if self.focused else None)
         x=34 if on else 14
         self.create_oval(x-8,6,x+8,22,fill=INK if on else WHITE,outline="")
+        self.scale("all",0,0,SCALE,SCALE)
 
 
 def photo(path,w,h):
     """Fit the whole image; Tk-only installs also work without Pillow."""
     try:
-        from PIL import Image,ImageTk
+        from PIL import Image,ImageTk,ImageFilter
     except ImportError:
         source=tk.PhotoImage(file=str(path))
         ratio=min(w/source.width(),h/source.height())
@@ -151,5 +170,8 @@ def photo(path,w,h):
         return source if a==b else source.zoom(a).subsample(b)
     with Image.open(path) as im:
         scale=min(w/im.width,h/im.height)
-        return ImageTk.PhotoImage(im.resize((max(1,round(im.width*scale)),max(1,round(im.height*scale))),
-                                            getattr(Image,"Resampling",Image).LANCZOS))
+        result=im.resize((max(1,round(im.width*scale)),max(1,round(im.height*scale))),
+                         getattr(Image,"Resampling",Image).LANCZOS)
+        if scale>1.15 and result.mode in ("RGB","RGBA"):
+            result=result.filter(ImageFilter.UnsharpMask(radius=1.2,percent=55,threshold=4))
+        return ImageTk.PhotoImage(result)

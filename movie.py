@@ -82,6 +82,11 @@ def run(job,exe,action,report=print):
             if status.returncode:
                 raise RuntimeError("Blender 渲染失败，请查看任务目录的 render.log")
     config_file = job/"config.json"
+    if action=="rewrite":
+        request=json.loads((job/"brief.json").read_bytes())
+        report("Codex 正在优化描述，完成后可以继续修改。")
+        write(job/"rewrite.json",{"text":copilot.rewrite(request["text"])})
+        return
     if action in ("preview","layout"):
         request = json.loads((job/"brief.json").read_bytes())
         use_ai = request["codex"]

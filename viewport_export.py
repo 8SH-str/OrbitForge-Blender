@@ -29,10 +29,7 @@ def extract(o,graph):
         mats=array(m.loop_triangles,"material_index",1,np.int32).reshape(-1)
         for index in np.unique(mats):
             sel=tri[mats==index]
-            # Limit per-instance cost on dense scans. Keep full data in the .blend.
-            if o.name.startswith(("conifer","grass","fern","rocks")):
-                cap=4000 if o.name.startswith("conifer") else 1300
-                sel=sel[::max(1,len(sel)//cap)]
+            # Keep connected surfaces intact. Instances share the same vertex buffer.
             material=o.material_slots[index].material if index<len(o.material_slots) else None
             yield np.ascontiguousarray(table[sel.ravel()],dtype="f4"),material
     finally:
