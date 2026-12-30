@@ -72,6 +72,8 @@ def enqueue(project,exe,edits,level,destination=VIDEOS,launch=True):
     cfg["edits"]=dict(edits)
     # Snapshot the project before returning control to the editor.
     shutil.copyfile(project/"scene.blend",folder/"input.blend")
+    import changes
+    changes.snapshot(project,folder,edits)
     for f in ["motion.json","sources.json","brief.json"]:
         if (project/f).exists():
             shutil.copyfile(project/f,folder/f)
@@ -147,7 +149,7 @@ def execute(row):
         synth(json.loads((folder/"motion.json").read_bytes()),cfg["fps"],folder/"ride.wav")
     final=folder/"final.blend"
     path=final if final.exists() else folder/"input.blend"
-    cmd=[row["exe"],"-b",str(path),"--disable-autoexec","--python-exit-code","1",
+    cmd=[row["exe"],"-b","--disable-autoexec",str(path),"--python-exit-code","1",
          "-P",str(ROOT/"render_frames.py"),"--","--managed"]
     device=quality(cfg["quality"],gpu(),cfg["height"]>cfg["width"])["device"]
     if row["attempts"] or device=="cpu":

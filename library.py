@@ -6,6 +6,7 @@ import time
 import json
 import re
 import uuid
+import hashlib
 from dataclasses import dataclass
 
 BASE = Path(os.getenv("ORBITFORGE_HOME") or
@@ -39,6 +40,7 @@ def connect():
     db.row_factory=sqlite3.Row
     db.execute("CREATE TABLE IF NOT EXISTS uses(project TEXT,asset TEXT,url TEXT,last REAL,PRIMARY KEY(project,asset))")
     db.execute("CREATE TABLE IF NOT EXISTS labels(asset TEXT PRIMARY KEY, label TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS stars(asset TEXT PRIMARY KEY)")
     return db
 
 
@@ -73,7 +75,26 @@ class Asset:
 
 
 def is_generated(key):
-    return bool(re.fullmatch(r"codex_[0-9a-f]{32}",key))
+    return bool(re.fullmatch(r"codex_[0-9a-f]{32}|local_[0-9a-f]{64}",key))
+
+
+def stars():
+    with connect() as db:
+        return {r[0] for r in db.execute("SELECT asset FROM stars")}
+
+
+def favorite(key):
+    with connect() as db:
+        if not db.execute("DELETE FROM stars WHERE asset=?",(key,)).rowcount:
+            db.execute("INSERT INTO stars VALUES(?)",(key,))
+
+
+def fingerprint(path):
+    digest=hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda:stream.read(1024*1024),b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def items(deleted=False):
@@ -108,7 +129,8 @@ def items(deleted=False):
                     continue
                 image=next((p for p in files if p.name.lower().startswith(("thumbnail","diffuse"))
                             or "_diff_" in p.name.lower()),None)
-                result.append(Asset(folder,labels.get(key,name),source,kind,sum(p.stat().st_size for p in files),
+                origin="本地" if key.startswith("local_") else source
+                result.append(Asset(folder,labels.get(key,name),origin,kind,sum(p.stat().st_size for p in files),
                                     counts.get(key,0),description,image))
             except (OSError,ValueError,KeyError,TypeError):
                 continue
@@ -129,7 +151,7 @@ def rename(asset,name):
 
 
 def move_asset(asset,restore=False):
-    root=(generated() if asset.source=="Codex" else CACHE).resolve()
+    root=(CACHE if asset.source=="Poly Haven" else generated()).resolve()
     original=asset.folder
     path=original.resolve(strict=True)
     trash=root/".trash"
@@ -149,7 +171,7 @@ def move_asset(asset,restore=False):
             raise ValueError("只能移除素材库中的素材。")
         if asset.source=="Poly Haven" and not (root/(path.name+".json")).is_file():
             raise ValueError("未识别的本地目录，请在文件夹内管理。")
-        if asset.source=="Codex" and not is_generated(path.name):
+        if asset.source!="Poly Haven" and not is_generated(path.name):
             raise ValueError("未识别的模型。")
         target=trash/uuid.uuid4().hex/path.name
         target.parent.mkdir(parents=True)

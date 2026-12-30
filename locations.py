@@ -141,8 +141,9 @@ def forest(rng, theme):
             tube((pos,y,-.1),(pos,y,h*.65),.18,trunk,.09,7)
             base = rng.choice([0,0,1,2,4] if theme=="porcelain" else [0,1,2])
             for k in range(3):
-                tube((pos,y,h*(.22+.18*k)),(pos,y,h*(.64+.18*k)),
-                     h*(.19-.032*k),leaves[min(4,base+k//2)],.004,9)
+                crown=tube((pos,y,h*(.22+.18*k)),(pos,y,h*(.64+.18*k)),
+                           h*(.19-.032*k),leaves[min(4,base+k//2)],.004,9)
+                crown.name="Canopy"
         for i in range(65):
             y = rng.uniform(-3,50)
             pos = x(y)+side*rng.uniform(3.5,7)

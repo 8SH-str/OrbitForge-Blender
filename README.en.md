@@ -1,4 +1,4 @@
-# OrbitForge 3.3 · Blender video creation with optional Codex direction
+# OrbitForge 3.6 · Blender video creation with optional Codex direction
 
 [简体中文](README.md) · [Download current workspace](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
@@ -10,18 +10,24 @@ Select a scene card to replace the brief and example image. Click the preview to
 
 **Codex 优化** sends the original brief to Codex for an editable Chinese rewrite. Editing the lower box selects that draft. Editing the upper box or clicking **改用原文** selects the original while keeping the draft. **采用此稿** selects it again. This optional rewrite uses Codex quota independently of the scene planning switch. Both texts are saved when you build a preview. Pausing switches to a 1080p preview with shadows and 4× MSAA on supported GPUs.
 
-Use Windows, Blender 4.3.2, OpenGL 3.3 and Python 3.10+ with Tk. Extract the ZIP, run `python -m pip install -r requirements.txt` and open **工作台.cmd** or run `python easy.py`. Enter a brief, pick the orientation and duration, then click **打开实时预览**. Drag to reframe, scroll to zoom, adjust brightness and scrub the timeline. The live view simplifies lighting, weather and geometry. **我的项目** reopens the saved scene and framing offline.
+Use Windows, Blender 4.3.2, OpenGL 3.3 and Python 3.10+ with Tk. Extract the ZIP, run `python -m pip install -r requirements.txt` and open **工作台.cmd** or run `python easy.py`. Enter a brief, pick the orientation and duration, then click **打开实时预览**. Ctrl+drag to reframe, Ctrl+scroll to zoom and scrub the timeline. The live view simplifies lighting, weather and geometry. **我的项目** reopens the saved scene and framing offline.
 
 Choose **生成视频** for a VRAM-based recommendation. Select **快速生成** (432p), **高清画质** (720p) or **极致画质** (1080p) and click **加入渲染队列** to snapshot the current composition. **任务队列** shows memory usage, progress and estimated frame time remaining. The queue runs serially after the window closes. Pause takes effect between frames. A failed job gets one CPU retry. Completion displays a short desktop alert. Reopen the workspace after restarting the computer to recover pending jobs.
 
 The default root is `E:\OrbitForge` on Windows with drive E available, otherwise `~/OrbitForge`. Override it with `ORBITFORGE_HOME`. See Projects for saved scenes, Videos for completed renders and Queue for the database.
 
-In **素材库** enter a description and press **Codex 生成**. This sends the description to Codex and uses quota. A trusted Blender script builds static props from validated primitive, transform and material data. Complex organic shapes may be approximate. The prompt, GLB, editable Blender file and thumbnail are stored under Library/Codex. Choose **使用模型** for a turntable preview. Search by name, prompt, type or source. Renaming keeps the file path stable and deleted items remain in **回收站** until restored.
+In **素材库** enter a description and press **Codex 生成**. This sends the description to Codex and uses quota. A trusted Blender script builds static props from validated primitive, transform and material data. Complex organic shapes may be approximate. The prompt, GLB, editable Blender file and thumbnail are stored under Library/Codex. Add a model to the open scene or start a turntable when no scene is open. Search by name, prompt, type or source. Renaming keeps the file path stable and deleted items remain in **回收站** until restored.
 
 - **Optional Codex** uses the signed-in [Codex CLI](https://developers.openai.com/codex/cli/) for planning and catalog selection. The checkbox defaults on if the CLI is detected. It sends the brief and candidate names to Codex and consumes usage. A read-only CLI session returns constrained JSON. No model-generated code is run.
 - **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续 / 重试** in the queue. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
 - **Object turntables** can use Codex to pick a compatible glTF from the Poly Haven catalog. Other environments use fixed templates. Without Codex, scene selection runs locally and studio uses the built-in ribbon. The app cannot invent arbitrary new assets.
 - **Assets** come from [Poly Haven](https://polyhaven.com/our-api) under [CC0](https://polyhaven.com/license). First use of a ride requires network access even in local mode. See sources.json inside the job folder. Set ORBITFORGE_CACHE to move the default Library/PolyHaven directory. Tests that specify a cache may download missing assets.
+
+## Edit a saved scene
+
+- **3.4** Click a mesh, drag to move, scroll to resize or right-click to replace it. Shift+drag to orbit for inspection and press Esc to return to the shot. Ctrl+Z undoes scene edits. **发送修改** sends your request, the selected name and environment settings to Codex for a constrained edit and consumes quota. The manual controls also work offline.
+- **3.5** Use **＋ 导入** for trusted static GLB, glTF, FBX, OBJ, STL or BLEND files. Keep external dependencies in place. Search, favorite or inspect a model, then drag it from the shelf into the shot. Drop a texture on a mesh or an environment onto the scene. Imports are normalized and deduplicated. Projects and queued renders keep independent asset copies.
+- **3.6** Choose a look, time and weather in the right panel. Check full materials, depth of field, light shafts and motion blur with **成片单帧**. This renders the current frame in Blender. Right-click the button to pick a quality level.
 
 ## Advanced workspace
 
@@ -89,6 +95,6 @@ Designed for trusted static GLB, glTF, OBJ and STL meshes. Imported cameras and 
 
 ## Contributing
 
-Run `python -m unittest -v` with Python 3.10+ and set `BLENDER_EXE` to include the Blender integration test. For [bug reports](https://github.com/8SH-str/OrbitForge-Blender/issues), include your Blender version, operating system, model format, command and a minimal example you have permission to share. Remove private paths from logs.
+Run `python -m unittest -v` with Python 3.10+ and set `BLENDER_EXE` to include the Blender integration test. Set `ORBIT_GUI_TEST=1` and `ORBIT_MODEL_TEST=1` on a graphical desktop to include GUI and mesh tests. Point `ORBITFORGE_CACHE` to a populated Poly Haven cache. For [bug reports](https://github.com/8SH-str/OrbitForge-Blender/issues), include your Blender version, operating system, model format, command and a minimal example you have permission to share. Remove private paths from logs.
 
 Released under [GPL-3.0-or-later](LICENSE).

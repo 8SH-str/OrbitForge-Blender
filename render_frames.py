@@ -7,6 +7,7 @@ import sys
 import time
 
 import bpy
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 
 def complete(file,width,height):
@@ -28,6 +29,8 @@ def render():
         settings=json.loads((root/"config.json").read_bytes())
         if blend.name=="input.blend":
             edits=settings["edits"]
+            import finish_scene
+            finish_scene.apply(scene,settings,root)
             camera=scene.camera.data
             if camera.type=="ORTHO":
                 camera.ortho_scale/=edits["zoom"]
@@ -64,6 +67,11 @@ def render():
         scene.cycles.device = "CPU"
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
     orbitforge.configure(scene,opts)
+    if "--proof" in sys.argv:
+        scene.frame_set(int(settings["proof"])+1)
+        r.filepath=str(root/"proof.png")
+        bpy.ops.render.render(write_still=True)
+        return
     names = []
     elapsed=None
     for j in range(1,n+1):

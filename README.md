@@ -1,20 +1,28 @@
-# OrbitForge 3.3 · 一句话制作 Blender 视频
+# OrbitForge 3.6 · 一句话制作 Blender 视频
 
 **[下载新版工作台与源码](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [看 6 秒林间下坡](docs/downhill.mp4) · [English](README.en.md) · [反馈](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
-![OrbitForge 新手工作台，左侧输入描述，右侧预览镜头](docs/workbench.png)
+![OrbitForge 新手工作台，左侧输入描述，中间预览，右侧管理场景](docs/workbench.png)
 
 ## 第一次使用
 
 1. Windows 上准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/)、支持 OpenGL 3.3 的显卡和带 Tkinter 的 Python 3.10+。解压 ZIP，在目录中运行一次 `python -m pip install -r requirements.txt`。双击 **工作台.cmd**，如有提示，选择 `blender.exe`。
 2. 在 **你的描述** 输入想法，点 **Codex 优化**。下方的 **优化描述** 可直接编辑，修改后自动采用。点 **改用原文** 可保留稿件并切换回原文。修改上方原文也会切回原文，点 **采用此稿** 可重新选择下方文字。优化只发送原文，不启动 Blender。即使关闭智能选景，主动点击优化仍会使用 Codex 额度。也可以跳过优化。
-3. 选画面方向和时长，点 **打开实时预览**。首次打开需准备模型和三维工程。拖动时间轴、构图和亮度滑块，滚轮调整远近。停下后会自动切到精细预览，横屏 1920×1080，竖屏 1080×1920。点 **放大** 检查细节。实时光照和阴影是近似效果，材质、天气及运动模糊以 Blender 成片为准。项目保存原文和当前稿件。
-4. 满意后点 **生成视频**，选择 **快速生成**、**高清画质** 或 **极致画质**，再点 **加入渲染队列**。任务会保存提交时的构图，之后继续修改不会影响已排队的视频。
+3. 选画面方向和时长，点 **打开实时预览**。第一次需要准备三维场景。拖动时间轴看不同位置，点 **放大** 检查细节。默认 **自动高清** 会在停止操作后切到 1080p，也可以切到 **实时流畅**。
+4. 选好时间点，点 **成片单帧** 用 Blender 渲染当前帧，右键可指定画质。单帧会消耗算力，但不会启动整段视频任务。
+5. 满意后点 **生成视频**，选择 **快速生成**、**高清画质** 或 **极致画质**，再点 **加入渲染队列**。任务保存提交时的构图和素材，之后的编辑不会改变已排队的视频。
+
+## 在预览里继续改
+
+- **3.4 场景编辑**　左侧输入修改要求，点 **发送修改** 或按 Ctrl+Enter。比如“只把选中的物体缩小一点，改成金属”。这会把要求、选中物体名称和当前环境设置发送给 Codex，使用相应额度。支持构图、亮度、环境、材质和物体位置等限定调整。也可以全程手动操作。
+- 点画面选中物体，拖动移动，滚轮缩放，右键替换或移除。Ctrl+拖动调整构图，Ctrl+滚轮调整镜头远近。Shift+拖动临时环视，Esc 回到拍摄视角。项目自动保存，Ctrl+Z 撤销场景修改。小屏幕可用 **助手**、**场景管理** 和 **素材栏** 展开或收起面板。
+- **3.5 素材复用**　点底部 **＋ 导入** 添加可信的 GLB、glTF、FBX、OBJ、STL 或 BLEND 静态模型。外部贴图和配套文件请保留相对路径。导入时整理尺寸并检查重复文件。打开 **全部素材** 搜索、收藏、旋转查看模型，拖进画面添加。把贴图拖到物体上更换表面，拖入环境光切换天空。项目会保留自己的素材副本。
+- **3.6 光影与天气**　在右侧调整时段、太阳方向、雾气、风力，切换自然写实、电影质感、运动相机、清新通透和暗调氛围。植被变化取决于场景。实时预览简化了光照、几何和天气。请用 **成片单帧** 判断完整贴图、景深、体积光和运动模糊。
 
 ## 在素材库里生成模型
 
 1. 打开 **素材库**，输入一个物品的外形、颜色和材质，点击 **Codex 生成**。需要本地已登录的 Codex CLI 和 Blender，会发送模型描述并使用 Codex 额度。
-2. 完成后会自动选中新模型。点 **使用模型** 打开转台预览，或点 **打开文件夹** 获取 GLB、可编辑的 Blender 工程和缩略图。生成模型不会自动生成视频。
+2. 完成后会自动选中新模型。可加入当前场景，未打开场景时可用转台预览，或点 **打开文件夹** 获取 GLB、可编辑的 Blender 工程和缩略图。生成模型不会自动生成视频。
 3. 搜索框支持名称、生成描述、类型和来源。可改名、删除或在 **回收站** 中恢复。改名只改变显示名。回收站保留文件并占用磁盘空间。
 
 Codex 将物体拆分为几何部件并指定位置、尺寸、颜色和材质。本机脚本检查数据后搭建静态网格，不执行模型生成的代码。适合道具、家具和摆件。复杂曲面、人物和精细雕刻可能失真。模型和原始描述默认保存在 `E:\OrbitForge\Library\Codex`。使用模型后项目会保留独立的 GLB 副本。
@@ -23,7 +31,7 @@ Codex 将物体拆分为几何部件并指定位置、尺寸、颜色和材质�
 
 - **我的项目** 可双击打开已保存的场景和构图。打开旧项目无需联网、重新选景或渲染。修改描述、画面方向或时长要重新建立预览。
 - Windows 有 E 盘时默认根目录为 `E:\OrbitForge`，其他情况使用用户目录下的 `OrbitForge`。可用 `ORBITFORGE_HOME` 指定根目录。项目保存在 `Projects`，成片默认保存在 `Videos`，队列和使用记录在 `Queue`。
-- **素材库** 列出模型、贴图、环境光、占用空间和使用项目数。选择已缓存的模型可点 **使用模型**。再次选中相同素材时会校验文件，只下载缺失或损坏的文件。旧版缓存可复制到 `Library\PolyHaven`，也可设置 `ORBITFORGE_CACHE` 指向已有缓存。
+- **素材库** 列出模型、贴图、环境光、占用空间和使用项目数。再次选中相同素材时会校验文件，只下载缺失或损坏的文件。旧版缓存可复制到 `Library\PolyHaven`，也可设置 `ORBITFORGE_CACHE` 指向已有缓存。
 
 ## 后台生成
 
@@ -168,6 +176,8 @@ blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- sample.stl
 Designed for static meshes. Keep textures and sidecar files alongside trusted inputs. Imported cameras and lights are hidden, and object animation is cleared. Framing uses mesh bounds, so rigs, instances and deformation can produce unexpected results. Blender 5.x is untested.
 
 Run `python -m unittest -v` with Python 3.10+ for argument tests. Set `BLENDER_EXE` to include the integration test. It generates four model formats locally, renders portrait stills and a short movie, checks overwrite protection, and reopens the saved scene to verify frame timing.
+
+设置环境变量 `ORBIT_GUI_TEST=1`、`ORBIT_MODEL_TEST=1` 和 `BLENDER_EXE` 可开启桌面与模型导入测试。需要可用的图形桌面。使用 `ORBITFORGE_CACHE` 指定已准备好的 Poly Haven 缓存。测试使用临时项目。
 
 ## License
 

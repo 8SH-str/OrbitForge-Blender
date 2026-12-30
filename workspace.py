@@ -34,7 +34,10 @@ def meter(info):
     return f"{info[0].replace('NVIDIA GeForce ','').replace(' Laptop GPU','')}   ·   已用显存 {info[1]/1024:.1f} / {info[2]/1024:.1f} GB"
 
 
-class Workspace:
+from editing import Editing
+
+
+class Workspace(Editing):
     def init_workspace(self):
         setup()
         self.live=None
@@ -73,9 +76,18 @@ class Workspace:
         self.expose=self.slider(row,-1.8,1.8,.05,self.adjust)
         self.expose.pack(side="left",expand=True,fill="x",padx=5)
         Button(row,"复位",self.reset_view,56,30,"normal",size=13).pack(side="right")
-        self.picture.bind("<ButtonPress-1>",self.press)
-        self.picture.bind("<B1-Motion>",self.pan)
-        self.picture.bind("<MouseWheel>",self.wheel)
+        self.picture.bind("<ButtonPress-1>",self.select_hit)
+        self.picture.bind("<B1-Motion>",self.move_hit)
+        self.picture.bind("<ButtonRelease-1>",self.release_hit)
+        self.picture.bind("<MouseWheel>",self.size_hit)
+        self.picture.bind("<Button-3>",self.context_menu)
+        self.picture.bind("<Button-2>",self.orbit_start)
+        self.picture.bind("<B2-Motion>",self.orbit_move)
+        self.picture.bind("<Shift-Button-1>",self.orbit_start)
+        self.picture.bind("<Shift-B1-Motion>",self.orbit_move)
+        self.picture.bind("<Control-Button-1>",self.press)
+        self.picture.bind("<Control-B1-Motion>",self.pan)
+        self.picture.bind("<Control-MouseWheel>",self.wheel)
         self.picture.bind("<Double-Button-1>",lambda e:self.expand() if self.live else None)
 
     def slider(self,parent,lo,hi,step,callback):
@@ -127,16 +139,19 @@ class Workspace:
 
     def adjust(self,*_):
         if self.live and not self.restore:
+            self.mark("camera")
             self.xform.update(zoom=self.zoom.value.get(),ev=self.expose.value.get())
             self.redraw()
 
     def reset_view(self):
-        self.xform=dict(dispatch.DEFAULT)
-        self.zoom.set(1)
-        self.expose.set(0)
-        self.redraw()
+        self.mark()
+        self.xform.update(dispatch.DEFAULT,lift=0)
+        self.sync_edit()
+        self.camera_view()
 
     def save_view(self):
+        if self.save_id:
+            self.root.after_cancel(self.save_id)
         self.save_id=None
         if self.live:
             write(self.job/"composition.json",self.xform)
@@ -150,6 +165,8 @@ class Workspace:
 
     def draw_live(self,fine=False):
         if not fine:
+            if self.draw_id:
+                self.root.after_cancel(self.draw_id)
             self.draw_id=None
         if self.refine_id:
             self.root.after_cancel(self.refine_id)
@@ -163,7 +180,7 @@ class Workspace:
                                                Image.Resampling.LANCZOS if fine else Image.Resampling.BILINEAR))
         self.picture.configure(image=self.image)
         self.badge.config(text="精细预览" if fine else "实时预览")
-        if not fine and not self.playing:
+        if not fine and not self.playing and self.hd:
             self.refine_id=self.root.after(180,self.draw_live,True)
         self.timer.config(text=f"{self.idx/self.live.meta['fps']:.1f} / {self.live.frames/self.live.meta['fps']:.0f} 秒")
 
@@ -190,7 +207,7 @@ class Workspace:
         elif self.loop_id:
             self.root.after_cancel(self.loop_id)
             self.loop_id=None
-            self.refine_id=self.root.after(1,self.draw_live,True)
+            self.refine_id=self.root.after(1,self.draw_live,self.hd)
 
     def tick(self):
         if self.playing and self.live:
@@ -220,10 +237,9 @@ class Workspace:
         self.save_view()
         self.live.close()
         self.live=None
+        self.exit_edit()
         self.picture.config(cursor="hand2")
         self.tools.grid_forget()
-        self.templates.grid()
-        self.strip.grid()
         self.context.config(text="点击下方场景可替换描述")
 
     def open_project(self,job):
@@ -247,7 +263,9 @@ class Workspace:
             self.xform=dict(dispatch.DEFAULT)
             if (job/"composition.json").exists():
                 self.xform.update(read(job/"composition.json"))
-            self.live=View(job/"viewport",cfg["scene"],cfg["weather"])
+            import resources
+            viewport=resources.index(self.tool.get(),job)
+            self.live=View(viewport,cfg["scene"],cfg["weather"])
             self.seek.configure(to=self.live.frames-1)
             self.seek.set(0)
             self.zoom.set(self.xform["zoom"])
@@ -264,15 +282,14 @@ class Workspace:
             self.restore=False
         self.changed()
         self.picture.config(cursor="fleur")
-        self.strip.grid_remove()
-        self.templates.grid_remove()
+        self.begin_edit(cfg)
         self.tools.grid(row=3,column=0,rowspan=2,sticky="ew",pady=(4,6))
         self.caption.config(text=SCENES[cfg["scene"]])
         self.switch("ready")
         self.context.pack(side="right")
         self.badge.config(text="实时预览")
-        self.subtitle.config(text="拖动画面调整构图 · 滚轮缩放")
-        self.context.config(text="预览光影经过简化")
+        self.subtitle.config(text="拖动物体 · 滚轮缩放 · 右键操作")
+        self.context.config(text="按住 Shift 拖动环视")
         self.root.update_idletasks()
         self.draw_live()
         self.state.set("构图自动保存到「我的项目」，确认满意后再生成视频。")

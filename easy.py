@@ -26,10 +26,10 @@ SUGGEST = {
 class Easy(Workspace):
     def __init__(self,root):
         self.root = root
-        root.title("OrbitForge 3.3    ·    轻松创作")
+        root.title("OrbitForge 3.6    ·    轻松创作")
         root.configure(bg=BG)
         root.minsize(px(910),px(650))
-        root.geometry(f"{min(px(1152),root.winfo_screenwidth()-36)}x{min(px(752),root.winfo_screenheight()-94)}")
+        root.geometry(f"{min(px(1460),root.winfo_screenwidth()-36)}x{min(px(860),root.winfo_screenheight()-94)}")
         root.option_add("*Font",("Microsoft YaHei UI",10))
         self.worker = self.job = self.approved = None
         self.state = tk.StringVar(value="输入想法后，点「Codex 优化」获取可编辑的描述。也可以直接用原文预览。")
@@ -54,7 +54,7 @@ class Easy(Workspace):
         self.stopped = False
         self.init_workspace()
 
-        top = tk.Frame(root,bg=BG,height=px(64))
+        top = tk.Frame(root,bg=BG,height=px(53))
         top.pack(fill="x",padx=24)
         top.pack_propagate(False)
         mark=tk.Canvas(top,bg=BG,height=38,width=40,highlightthickness=0)
@@ -65,16 +65,18 @@ class Easy(Workspace):
         mark.create_oval(29,7,35,13,outline="",fill=MINT)
         self.label(top,"OrbitForge",21,WHITE,True).pack(side="left",padx=(6,14))
         tk.Frame(top,bg=EDGE,height=18,width=1).pack(side="left")
-        self.label(top,"轻松创作",14,MUTED).pack(side="left",padx=14)
+        Button(top,"新建",self.new_project,64,33,"ghost",size=13).pack(side="left",padx=5)
+        Button(top,"保存",self.save_project,64,33,"ghost",size=13).pack(side="left")
+        Button(top,"撤销",self.undo,64,33,"ghost",size=13).pack(side="left")
         for title,cmd,name,width in [
                 ("设置",self.settings,"settings",75),("高级",self.advanced,"tune",76),
                 ("任务队列",self.queue_panel,"resume",105),("我的项目",self.collection,"folder",107),
                 ("素材库",lambda:self.collection(True),"folder",95)]:
             Button(top,title,cmd,width,36,"ghost",name,13).pack(side="right",padx=2)
         tk.Frame(root,height=1,bg=EDGE).pack(fill="x")
-        body=tk.Frame(root,bg=BG)
-        body.pack(fill="both",expand=True,padx=24,pady=(18,12))
-        body.grid_columnconfigure(0,weight=0,minsize=px(368))
+        body=self.body=tk.Frame(root,bg=BG)
+        body.pack(fill="both",expand=True,padx=14,pady=(10,6))
+        body.grid_columnconfigure(0,weight=0,minsize=px(330))
         body.grid_columnconfigure(1,weight=1)
         body.grid_rowconfigure(0,weight=1)
         self.left=left=tk.Frame(body,bg=PANEL,highlightthickness=1,highlightbackground=EDGE)
@@ -143,7 +145,7 @@ class Easy(Workspace):
         self.watch=Button(self.actions,"播放成片",self.play,120,46,"primary","play",16)
         self.retry=Button(self.actions,"返回选景",self.back,114,46,"normal")
         self.right=right=tk.Frame(body,bg=BG)
-        right.grid(row=0,column=1,sticky="nsew",padx=(22,0))
+        right.grid(row=0,column=1,sticky="nsew",padx=(14,0))
         right.grid_columnconfigure(0,weight=1)
         right.grid_rowconfigure(1,weight=1)
         top=tk.Frame(right,bg=BG)
@@ -153,7 +155,12 @@ class Easy(Workspace):
         self.badge=self.label(top,"示例画面",12,MINT)
         self.badge.config(padx=9,pady=3,bg="#193630")
         self.badge.pack(side="left",padx=12)
-        Button(top,"放大",self.expand,78,32,"ghost","expand",13).pack(side="right")
+        Button(top,"放大",self.expand,69,32,"ghost","expand",13).pack(side="right")
+        self.proof_btn=Button(top,"成片单帧",self.proof,87,32,"normal",size=13)
+        self.proof_btn.pack(side="right",padx=4)
+        self.proof_btn.bind("<Button-3>",self.proof_quality)
+        self.hd_btn=Button(top,"自动高清",self.quality_mode,88,32,"normal",size=13)
+        self.hd_btn.pack(side="right")
         self.stage=tk.Frame(right,bg="#080b0e",highlightthickness=1,highlightbackground=EDGE)
         self.stage.grid(row=1,column=0,sticky="nsew")
         self.picture=tk.Label(self.stage,bg="#080b0e",cursor="hand2",bd=0)
@@ -161,17 +168,18 @@ class Easy(Workspace):
         self.picture.bind("<Button-1>",lambda e:self.expand())
         self.stage.bind("<Configure>",self.request_fit)
         self.stage.bind("<Destroy>",self.cancel_fit)
-        details=tk.Frame(right,bg=BG,height=px(41))
+        details=tk.Frame(right,bg=BG,height=px(27))
         details.grid(row=2,column=0,sticky="ew",pady=(5,2))
         details.pack_propagate(False)
         self.subtitle=self.label(details,"",13)
         self.subtitle.pack(side="left")
         self.context=self.label(details,"点击下方场景可替换描述",12)
         self.context.pack(side="right")
-        self.templates=self.label(right,"试试这些场景",15,WHITE,True)
-        self.templates.grid(row=3,column=0,sticky="w",pady=(4,9))
-        self.strip=strip=tk.Frame(right,bg=BG,height=120)
-        strip.grid(row=4,column=0,sticky="ew")
+        self.dock=tk.Frame(body,bg=BG)
+        self.dock.grid(row=1,column=0,columnspan=3,sticky="ew",pady=(8,0))
+        self.dock.columnconfigure(0,weight=1)
+        self.strip=strip=tk.Frame(self.dock,bg=BG,height=px(106))
+        strip.grid(row=1,column=0,sticky="ew")
         strip.grid_propagate(False)
         strip.rowconfigure(0,weight=1)
         for i,(label,filename) in enumerate(zip(SUGGEST,("ride","car","gallery","vase" if self.ai.get() else "studio"))):
@@ -187,17 +195,20 @@ class Easy(Workspace):
                 card.bind(event,lambda e,l=label,on=event in ("<Enter>","<FocusIn>"):self.paint_card(l,on))
 
         tk.Frame(root,bg=EDGE,height=1).pack(fill="x")
-        bottom=tk.Frame(root,bg=BG,height=px(50))
+        bottom=tk.Frame(root,bg=BG,height=px(47))
         bottom.pack(fill="x",padx=22)
         bottom.pack_propagate(False)
         self.dot=self.label(bottom,"●",12,MINT)
         self.dot.pack(side="left",padx=(0,9))
+        self.export=Button(bottom,"生成视频",self.render,148,38,"primary","play",15)
+        self.export.pack(side="right")
         self.info=tk.Label(bottom,bg=BG,fg=MUTED,textvariable=self.state,anchor="w",
-                           font=font(13),justify="left",wraplength=px(750))
+                           font=font(13),justify="left",wraplength=px(660))
         self.info.pack(side="left",fill="x",expand=True)
         self.progress=ttk.Progressbar(bottom,length=139,mode="indeterminate")
         self.path=self.cards[self.cover][1]
         self.make_editor()
+        self.build_workbench(bottom)
         for var in [self.vertical,self.duration,self.ai,self.base,self.tool]:
             var.trace_add("write",self.changed)
         self.switch("idle")
@@ -208,11 +219,12 @@ class Easy(Workspace):
     def layout(self,event):
         if event.widget!=self.root:
             return
-        compact=event.height<px(700)
+        compact=event.height<px(770)
         if compact!=self.small:
             self.small=compact
-            self.strip.config(height=px(99 if compact else 124))
+            self.strip.config(height=px(90 if compact else 112))
             self.left.grid_rowconfigure(1,minsize=px(62 if compact else 78))
+        self.arrange(event.width,compact)
 
     def label(self,parent,text,size=14,color=MUTED,bold=False):
         return tk.Label(parent,text=text,fg=color,bg=parent["bg"],justify="left",
@@ -458,6 +470,9 @@ class Easy(Workspace):
         for btn in [self.preview,self.finish,self.retry,self.watch,self.stop]:
             btn.pack_forget()
         self.finish.active(mode=="ready")
+        self.export.active(mode=="ready" and bool(self.live))
+        self.proof_btn.active(mode=="ready" and bool(self.live))
+        self.hd_btn.active(mode=="ready" and bool(self.live))
         self.desc.configure(state="disabled" if self.worker else "normal")
         self.draft.configure(state="disabled" if self.worker else "normal")
         self.sync_source()
@@ -514,7 +529,7 @@ class Easy(Workspace):
                     seconds=self.duration.get(),vertical=self.vertical.get(),quality="normal")
 
     def ready(self):
-        if self.worker:
+        if self.worker or self.busy:
             return False
         if not Path(self.tool.get()).is_file():
             path = filedialog.askopenfilename(title="首次使用，请找到 Blender 的 blender.exe")
@@ -541,6 +556,7 @@ class Easy(Workspace):
             parent = Path(self.base.get()).resolve()
             parent.mkdir(exist_ok=True,parents=True)
             self.job = Path(tempfile.mkdtemp(prefix="Movie-",dir=parent))
+            self.pending_job=self.job
             write(self.job/"brief.json",brief)
             self.approved = None
             self.start("layout")
@@ -612,6 +628,8 @@ class Easy(Workspace):
         if code:
             self.switch("error")
             self.state.set("已停止当前任务。" if self.stopped else "生成失败。"+self.state.get()[:72]+"  请查看任务文件夹。")
+            if not self.stopped and self.action=="layout" and any(x in self.state.get() for x in ("未匹配","下载","模型没有","不存在","素材库中","glTF")):
+                self.missing_asset()
             return
         if self.action=="layout":
             self.open_project(self.job)
@@ -642,6 +660,9 @@ class Easy(Workspace):
                 self.worker.terminate()
 
     def close(self):
+        if self.busy:
+            self.state.set("请等待本次编辑操作完成后再关闭。")
+            return
         if (self.worker or (self.browser and self.browser.worker)) and not messagebox.askyesno("退出","停止本次生成并关闭工作台？"):
             return
         if self.browser and self.browser.worker:

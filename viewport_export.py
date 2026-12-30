@@ -61,12 +61,22 @@ def appearance(mat,root,images):
 
 def export(scene,root):
     root.mkdir(exist_ok=True)
+    if scene.world and scene.world.use_nodes:
+        for n in scene.world.node_tree.nodes:
+            if n.type=="TEX_ENVIRONMENT" and n.image:
+                sky=n.image
+                raw=sky.packed_file
+                if raw:
+                    (root/"environment.hdr").write_bytes(raw.data)
+                elif sky.filepath and Path(bpy.path.abspath(sky.filepath)).is_file():
+                    (root/"environment.hdr").write_bytes(Path(bpy.path.abspath(sky.filepath)).read_bytes())
+                break
     scene.frame_set(1)
     graph=bpy.context.evaluated_depsgraph_get()
     view=scene.camera
     r=scene.render
     lens=view.calc_matrix_camera(graph,x=r.resolution_x,y=r.resolution_y)
-    chunks,groups,images=[],{},{}
+    chunks,groups,images,slots,finishes=[],{}, {},[],[]
     for o in scene.objects:
         if o.hide_render or o.type not in {"MESH","CURVE"}:
             continue
@@ -76,17 +86,21 @@ def export(scene,root):
         key=(o.data.name,tuple(s.material.name if s.material else "" for s in o.material_slots),
              parent.name if parent else "",o.name if o.modifiers else "")
         if key not in groups:
-            groups[key]=(o,parent,[])
+            groups[key]=(o,parent,[],[])
         relative=parent.matrix_world.inverted_safe() @ o.matrix_world if parent else o.matrix_world
         groups[key][2].append(np.asarray(relative))
+        groups[key][3].append(o.name)
     motion={}
     with (root/"scene.bin").open("wb") as file:
-        for source,parent,transforms in groups.values():
+        for source,parent,transforms,names in groups.values():
             if parent:
                 motion[parent.name]=parent
             for verts,mat in extract(source,graph):
                 color,textures=appearance(mat,root,images)
                 chunks.append([len(verts),len(transforms),parent.name if parent else "",color,textures])
+                slots.append(names)
+                bsdf=next((n for n in mat.node_tree.nodes if n.type=="BSDF_PRINCIPLED"),None) if mat and mat.use_nodes else None
+                finishes.append([float(bsdf.inputs[k].default_value) for k in ("Roughness","Metallic")] if bsdf else [.55,0])
                 verts.tofile(file)
                 np.asarray(transforms,dtype="f4").transpose(0,2,1).copy().tofile(file)
     frames=[]
@@ -96,7 +110,7 @@ def export(scene,root):
                       [np.asarray(o.matrix_world) for o in motion.values()])
     np.asarray(frames,dtype="f4").tofile(root/"keys.bin")
     scene.frame_set(1)
-    meta=dict(parts=chunks,parents=list(motion),projection=np.asarray(lens).tolist(),
+    meta=dict(parts=chunks,slots=slots,finishes=finishes,parents=list(motion),projection=np.asarray(lens).tolist(),
               width=r.resolution_x,height=r.resolution_y,fps=r.fps,frames=scene.frame_end,
               ev=scene.view_settings.exposure)
     (root/"view.json").write_text(json.dumps(meta),encoding="utf8")

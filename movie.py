@@ -132,8 +132,9 @@ def run(job,exe,action,report=print):
                     raise ValueError("素材位置无效。")
                 # Keep a project-local copy independent of later library edits.
                 shutil.copyfile(source,job/"subject.glb")
+                provider="Local" if asset_id.startswith("local_") else "Codex"
                 cfg["assets"]={"paths":{"subject":str(job/"subject.glb")},
-                               "sources":{"subject":"codex://model/"+asset_id},"provider":"Codex"}
+                               "sources":{"subject":provider.lower()+"://model/"+asset_id},"provider":provider}
             else:
                 cfg["assets"]=prepare(CACHE,subject=asset_id)
             write(job/"sources.json",cfg["assets"]["sources"])

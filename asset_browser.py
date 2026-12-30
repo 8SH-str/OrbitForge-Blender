@@ -68,6 +68,9 @@ class AssetBrowser:
         self.rename.pack(side="left",padx=8)
         self.open=Button(bottom,"打开文件夹",self.open_folder,120,38,"normal","folder",13)
         self.open.pack(side="left")
+        Button(bottom,"导入",app.import_asset,72,38).pack(side="left",padx=5)
+        Button(bottom,"收藏",lambda:app.star_asset(self.current()),72,38).pack(side="left")
+        Button(bottom,"三维查看",lambda:app.spin_asset(self.current()),94,38).pack(side="left",padx=5)
         self.total=app.label(bottom,"",13)
         self.total.pack(side="left",padx=15)
         bottom.pack_configure(side="bottom")
@@ -100,6 +103,8 @@ class AssetBrowser:
         self.all=library.items(self.deleted)
         self.all.sort(key=lambda a:(a.source!="Codex",a.name.casefold()))
         self.filter(select)
+        if hasattr(self.app,"shelf") and self.app.shelf.mode!="选场景":
+            self.app.shelf.refresh()
 
     def filter(self,select=None):
         tv=self.table
@@ -125,7 +130,8 @@ class AssetBrowser:
 
     def selected(self):
         a=self.current()
-        self.use.active(bool(a and a.kind=="模型" and not self.deleted))
+        self.use.title="使用素材" if self.app.live else "使用模型"
+        self.use.active(bool(a and (a.kind=="模型" or self.app.live) and not self.deleted))
         self.rename.active(bool(a and not self.deleted))
         self.remove.active(bool(a))
         self.open.active(bool(a))
@@ -199,10 +205,13 @@ class AssetBrowser:
         a=self.current()
         if not a or self.deleted:
             return
-        if a.kind!="模型":
+        if a.kind!="模型" and not self.app.live:
             self.open_folder()
         elif self.app.worker:
             self.status.config(text="请等待当前项目准备完成。")
+        elif self.app.live:
+            self.win.withdraw()
+            self.app.attach_asset(a)
         elif self.app.ready():
             self.win.withdraw()
             self.app.try_shot(a.folder.name,a.name)
@@ -279,6 +288,7 @@ class AssetBrowser:
                     self.toggle_bin()
                 self.query.set("")
                 self.reload(library.generated()/result["key"])
+                self.app.shelf.refresh("全部素材")
                 msg="「"+result["name"]+"」已存入素材库。点击「使用模型」打开实时预览。"
                 self.status.config(text=msg,fg=MINT)
             if not self.app.worker:
