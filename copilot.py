@@ -13,12 +13,21 @@ BASE = {"scene":["ride","studio","car","gallery","forest"],
 
 
 def call(prompt,fields,images=()):
-    cli = shutil.which("codex")
-    if not cli:
-        raise RuntimeError("未找到 Codex CLI，请安装并登录，或选择本地模式。")
     spec = {"type":"object","additionalProperties":False,"required":list(fields),
             "properties":{k:({"type":"string","enum":v} if v is not None else {"type":"string"})
                           for k,v in fields.items()}}
+    data=structured(prompt,spec,images)
+    if not isinstance(data,dict) or set(data)!=set(fields) or any(
+            not isinstance(data[k],str) or (vals is not None and data[k] not in vals)
+            for k,vals in fields.items()):
+        raise ValueError("Invalid Codex reply")
+    return data
+
+
+def structured(prompt,spec,images=()):
+    cli = shutil.which("codex")
+    if not cli:
+        raise RuntimeError("未找到 Codex CLI，请安装并登录，或选择本地模式。")
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         schema = root/"format.json"
@@ -37,12 +46,7 @@ def call(prompt,fields,images=()):
             raise RuntimeError("Codex 响应超时，请检查网络后重试。") from exc
         if proc.returncode or not out.is_file():
             raise RuntimeError("Codex 请求失败，请检查登录、网络与额度。错误码 "+str(proc.returncode))
-        data = json.loads(out.read_bytes())
-        if not isinstance(data,dict) or set(data)!=set(fields) or any(
-                not isinstance(data[k],str) or (vals is not None and data[k] not in vals)
-                for k,vals in fields.items()):
-            raise ValueError("Invalid Codex reply")
-        return data
+        return json.loads(out.read_bytes())
 
 
 def rewrite(text):

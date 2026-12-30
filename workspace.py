@@ -7,7 +7,7 @@ from tkinter import ttk, messagebox
 
 from controls import Button, BG, BOX, PANEL, MINT, MUTED, WHITE, font, px
 import dispatch
-from library import CACHE, LEVELS, PROJECTS, VIDEOS, inventory, setup
+from library import LEVELS, PROJECTS, VIDEOS, setup
 from movie import SCENES, write
 
 ROOT=Path(__file__).resolve().parent
@@ -40,6 +40,8 @@ class Workspace:
         self.live=None
         self.loop_id=self.save_id=self.draw_id=self.refine_id=None
         self.queue_window=None
+        self.browser=None
+        self.selected_model=None
         self.output_dir=tk.StringVar(value=str(VIDEOS))
         self.device=dispatch.gpu()
         self.recommended=dispatch.quality(None,self.device,False)["quality"]
@@ -232,6 +234,7 @@ class Workspace:
             from viewer import View
             cfg=read(job/"config.json")
             brief=read(job/"brief.json")
+            self.selected_model=(brief["asset_id"],brief["text"]) if brief.get("asset_id") else None
             self.job=job
             self.restore=True
             self.cover=None
@@ -315,53 +318,38 @@ class Workspace:
         return tv
 
     def collection(self,assets=False):
-        title="本地素材库" if assets else "我的项目"
-        win=self.window(title,780,470)
-        self.label(win,title,18,WHITE,True).pack(anchor="w",padx=20,pady=(16,4))
-        text="来自 Poly Haven · CC0 · 已下载素材自动复用" if assets else "双击项目，直接继续调整画面，无需重新选景。"
-        self.label(win,text,13).pack(anchor="w",padx=20)
-        tv=self.table(win,[("分类",100),("素材",315),("占用空间",122),("使用项目数",110)] if assets else
-                      [("场景",105),("描述",335),("时长",65),("建立时间",150)])
-        folders={}
         if assets:
-            for kind,folder,size,count in inventory():
-                folders[tv.insert("","end",values=(kind,folder.name,f"{size/1048576:.1f} MB",count))]=folder
-        else:
-            for path in sorted(PROJECTS.glob("*/viewport/view.json"),key=lambda f:f.stat().st_mtime,reverse=True):
-                folder=path.parent.parent
-                if not (folder/"scene.blend").exists():
-                    continue
-                try:
-                    cfg=read(folder/"config.json")
-                    text=read(folder/"brief.json")["text"]
-                    folders[tv.insert("","end",values=(SCENES[cfg["scene"]],text[:24],str(cfg["seconds"])+" 秒",
-                         time.strftime("%m-%d  %H:%M",time.localtime(path.stat().st_mtime))))]=folder
-                except (OSError,ValueError,KeyError):
-                    continue
+            from asset_browser import AssetBrowser
+            if not self.browser:
+                self.browser=AssetBrowser(self)
+            self.browser.show()
+            return
+        win=self.window("我的项目",780,470)
+        self.label(win,"我的项目",18,WHITE,True).pack(anchor="w",padx=20,pady=(16,4))
+        self.label(win,"双击项目，直接继续调整画面，无需重新选景。",13).pack(anchor="w",padx=20)
+        tv=self.table(win,[("场景",105),("描述",335),("时长",65),("建立时间",150)])
+        folders={}
+        for path in sorted(PROJECTS.glob("*/viewport/view.json"),key=lambda f:f.stat().st_mtime,reverse=True):
+            folder=path.parent.parent
+            if not (folder/"scene.blend").exists():
+                continue
+            try:
+                cfg=read(folder/"config.json")
+                text=read(folder/"brief.json")["text"]
+                folders[tv.insert("","end",values=(SCENES[cfg["scene"]],text[:24],str(cfg["seconds"])+" 秒",
+                     time.strftime("%m-%d  %H:%M",time.localtime(path.stat().st_mtime))))]=folder
+            except (OSError,ValueError,KeyError):
+                continue
         def use(*args):
-            if tv.selection():
+            if tv.selection() and not self.worker:
                 folder=folders[tv.selection()[0]]
-                if assets:
-                    self.open_path(folder)
-                elif not self.worker:
-                    win.destroy()
-                    self.open_project(folder)
+                win.destroy()
+                self.open_project(folder)
         tv.bind("<Double-1>",use)
         bar=tk.Frame(win,bg=PANEL)
         bar.pack(fill="x",padx=18,pady=(0,15))
-        Button(bar,"打开目录",lambda:self.open_path(CACHE if assets else PROJECTS)).pack(side="left")
-        if assets:
-            def reuse():
-                if not tv.selection() or self.worker:
-                    return
-                folder=folders[tv.selection()[0]]
-                if not (folder/(folder.name+".gltf")).is_file():
-                    messagebox.showinfo("素材库","请选择模型。贴图和环境光会随对应场景自动复用。",parent=win)
-                    return
-                win.destroy()
-                self.try_shot(folder.name)
-            Button(bar,"用模型制作转台",reuse,150,37).pack(side="left",padx=8)
-        Button(bar,"查看素材" if assets else "继续编辑",use,115,37,"primary").pack(side="right")
+        Button(bar,"打开目录",lambda:self.open_path(PROJECTS)).pack(side="left")
+        Button(bar,"继续编辑",use,115,37,"primary").pack(side="right")
 
     def queue_panel(self):
         if self.queue_window and self.queue_window.winfo_exists():

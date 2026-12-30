@@ -6,6 +6,8 @@ import subprocess
 import sys
 import re
 import random
+import uuid
+import shutil
 
 import copilot
 from director import interpret
@@ -13,7 +15,7 @@ from haven import prepare
 from orbitforge import MOTIONS
 
 ROOT = Path(__file__).resolve().parent
-from library import CACHE, remember
+from library import CACHE, remember, generated, is_generated
 SCENES = {"ride":"森林骑行","studio":"产品转台","car":"汽车展台","gallery":"水岸拱廊","forest":"风格化林间公路"}
 
 
@@ -82,6 +84,27 @@ def run(job,exe,action,report=print):
             if status.returncode:
                 raise RuntimeError("Blender 渲染失败，请查看任务目录的 render.log")
     config_file = job/"config.json"
+    if action=="model":
+        from model_recipe import design
+        text=json.loads((job/"brief.json").read_bytes())["text"].strip()
+        report("Codex 正在设计模型的结构和材质…")
+        recipe=design(text)
+        folder=job/"object"
+        folder.mkdir()
+        write(folder/"design.json",recipe)
+        write(folder/"asset.json",dict(name=recipe["name"],prompt=text))
+        report("Blender 正在建模并生成缩略图…")
+        blender("model_builder.py",folder)
+        with (folder/"model.glb").open("rb") as f:
+            if f.read(4)!=b"glTF":
+                raise ValueError("模型导出失败，未加入素材库。")
+        for name in ("model.blend","thumbnail.png"):
+            if not (folder/name).stat().st_size:
+                raise ValueError("生成的模型文件不完整。")
+        key="codex_"+uuid.uuid4().hex
+        write(job/"result.json",dict(key=key,name=recipe["name"]))
+        folder.rename(generated()/key)
+        return
     if action=="rewrite":
         request=json.loads((job/"brief.json").read_bytes())
         report("Codex 正在优化描述，完成后可以继续修改。")
@@ -103,7 +126,16 @@ def run(job,exe,action,report=print):
             write(job/"sources.json",cfg["assets"]["sources"])
         if asset_id:
             report("正在复用本地模型和贴图")
-            cfg["assets"]=prepare(CACHE,subject=asset_id)
+            if is_generated(asset_id):
+                source=(generated()/asset_id/"model.glb").resolve(strict=True)
+                if source.parent!=generated().resolve()/asset_id:
+                    raise ValueError("素材位置无效。")
+                # Keep a project-local copy independent of later library edits.
+                shutil.copyfile(source,job/"subject.glb")
+                cfg["assets"]={"paths":{"subject":str(job/"subject.glb")},
+                               "sources":{"subject":"codex://model/"+asset_id},"provider":"Codex"}
+            else:
+                cfg["assets"]=prepare(CACHE,subject=asset_id)
             write(job/"sources.json",cfg["assets"]["sources"])
         elif use_ai and cfg["scene"]=="studio":
             report("Codex 正在检索 Poly Haven 的物品模型")

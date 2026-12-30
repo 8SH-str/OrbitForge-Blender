@@ -26,7 +26,7 @@ SUGGEST = {
 class Easy(Workspace):
     def __init__(self,root):
         self.root = root
-        root.title("OrbitForge 3.2    ·    轻松创作")
+        root.title("OrbitForge 3.3    ·    轻松创作")
         root.configure(bg=BG)
         root.minsize(px(910),px(650))
         root.geometry(f"{min(px(1152),root.winfo_screenwidth()-36)}x{min(px(752),root.winfo_screenheight()-94)}")
@@ -523,13 +523,16 @@ class Easy(Workspace):
             self.tool.set(path)
         return True
 
-    def try_shot(self,asset_id=None):
+    def try_shot(self,asset_id=None,asset_name=None):
         if not self.ready():
             return
         brief = self.brief()
         if asset_id:
-            name="产品转台展示 "+asset_id
+            name="产品转台展示 "+(asset_name or asset_id)
             brief.update(text=name,original=name,draft="",use_draft=False,codex=False,asset_id=asset_id)
+        elif self.selected_model and not brief["codex"] and brief["text"]==self.selected_model[1]:
+            # Preserve the selected library model when only framing or timing changes.
+            brief["asset_id"]=self.selected_model[0]
         if not brief["text"]:
             self.state.set("写一句想拍的画面，或者点击一个例子。")
             return
@@ -639,8 +642,12 @@ class Easy(Workspace):
                 self.worker.terminate()
 
     def close(self):
-        if self.worker and not messagebox.askyesno("退出","停止本次生成并关闭工作台？"):
+        if (self.worker or (self.browser and self.browser.worker)) and not messagebox.askyesno("退出","停止本次生成并关闭工作台？"):
             return
+        if self.browser and self.browser.worker:
+            self.browser.stop()
+            self.browser.worker.wait()
+            self.browser.cleanup()
         self.leave_live()
         self.cancel()
         if self.rewrite_dir and self.worker:

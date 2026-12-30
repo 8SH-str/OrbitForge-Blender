@@ -1,4 +1,4 @@
-# OrbitForge 3.2 · Blender video creation with optional Codex direction
+# OrbitForge 3.3 · Blender video creation with optional Codex direction
 
 [简体中文](README.md) · [Download current workspace](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
@@ -14,7 +14,9 @@ Use Windows, Blender 4.3.2, OpenGL 3.3 and Python 3.10+ with Tk. Extract the ZIP
 
 Choose **生成视频** for a VRAM-based recommendation. Select **快速生成** (432p), **高清画质** (720p) or **极致画质** (1080p) and click **加入渲染队列** to snapshot the current composition. **任务队列** shows memory usage, progress and estimated frame time remaining. The queue runs serially after the window closes. Pause takes effect between frames. A failed job gets one CPU retry. Completion displays a short desktop alert. Reopen the workspace after restarting the computer to recover pending jobs.
 
-The default root is `E:\OrbitForge` on Windows with drive E available, otherwise `~/OrbitForge`. Override it with `ORBITFORGE_HOME`. See Projects for saved scenes, Videos for completed renders and Queue for the database. **素材库** shows reusable local assets. Select a cached model for a new turntable with **用模型制作转台**.
+The default root is `E:\OrbitForge` on Windows with drive E available, otherwise `~/OrbitForge`. Override it with `ORBITFORGE_HOME`. See Projects for saved scenes, Videos for completed renders and Queue for the database.
+
+In **素材库** enter a description and press **Codex 生成**. This sends the description to Codex and uses quota. A trusted Blender script builds static props from validated primitive, transform and material data. Complex organic shapes may be approximate. The prompt, GLB, editable Blender file and thumbnail are stored under Library/Codex. Choose **使用模型** for a turntable preview. Search by name, prompt, type or source. Renaming keeps the file path stable and deleted items remain in **回收站** until restored.
 
 - **Optional Codex** uses the signed-in [Codex CLI](https://developers.openai.com/codex/cli/) for planning and catalog selection. The checkbox defaults on if the CLI is detected. It sends the brief and candidate names to Codex and consumes usage. A read-only CLI session returns constrained JSON. No model-generated code is run.
 - **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续 / 重试** in the queue. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
