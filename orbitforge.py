@@ -239,8 +239,12 @@ def configure(scene, args):
 
 def main(args):
     folder = args.out.resolve()
-    if folder.exists() and not folder.is_dir():
-        raise NotADirectoryError(folder)
+    # A missing leaf can hide a regular file further up the output path.
+    for parent in (folder, *folder.parents):
+        if parent.exists():
+            if not parent.is_dir():
+                raise NotADirectoryError(parent)
+            break
     jobs = []
     for path in args.models or [None]:
         name = path.stem if path else "ribbon"

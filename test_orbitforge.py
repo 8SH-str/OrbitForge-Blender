@@ -53,6 +53,15 @@ class Arguments(unittest.TestCase):
             with self.assertRaises(IsADirectoryError):
                 app.main(app.options(["--out", d, "--overwrite"]))
 
+    def test_preview_rejects_file_above_missing_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            blocker = Path(d) / "file"
+            blocker.write_text("keep")
+            out = blocker / "missing" / "renders"
+            with self.assertRaises(NotADirectoryError):
+                app.main(app.options(["--out", str(out), "--dry-run"]))
+            self.assertEqual(blocker.read_text(), "keep")
+
     def test_loop_length(self):
         self.assertEqual(app.options([]).frames, 144)
         self.assertEqual(app.options(["--seconds", "2.5", "--fps", "30"]).frames, 75)
