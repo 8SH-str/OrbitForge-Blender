@@ -12,8 +12,9 @@ def main():
     job,mode = sys.argv[sys.argv.index("--")+1:]
     root = Path(job).resolve()
     cfg = json.loads((root/"config.json").read_bytes())
-    opts = orbitforge.options(["--size",f"{cfg['width']}x{cfg['height']}","--seconds",str(cfg["seconds"]),
+    opts = orbitforge.options(["--size",f"{cfg['width']}x{cfg['height']}","--seconds",str(min(30,cfg["seconds"])),
                               "--fps",str(cfg["fps"]),"--samples",str(cfg["samples"])])
+    opts.frames=cfg["seconds"]*cfg["fps"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     orbitforge.bpy = bpy

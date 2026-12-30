@@ -65,10 +65,17 @@ def rewrite(text):
     return draft
 
 
-def plan(text,cache):
+def plan(text,cache,seconds=None):
     choices = catalog(cache)
     fields = {**BASE, **{k:[a for a,title in vals] for k,vals in choices.items()}}
-    return call("Select values for an OrbitForge Blender shot. Do not use tools. "
+    route=""
+    if seconds:
+        fields.update({f"pace_{i}":BASE["pace"] for i in range(5)})
+        fields.update({f"bend_{i}":["wide","normal","winding"] for i in range(5)})
+        route=(f"Plan one continuous {seconds} second shot. For a downhill route choose "
+               "pace and bend intensity at start, 25%, midpoint, 75% and finish (indices 0..4). "
+               "Follow the requested progression. Keep one location and weather throughout. ")
+    return call(route+"Select values for an OrbitForge Blender shot. Do not use tools. "
                 "For cycling, mountain bike or a realistic forest use ride, POV, level (handlebars visible). "
                 "Use forest for a stylized pine road. Car supports orbit/dolly/crane, gallery and forest "
                 "support pov/dolly/crane. Use studio for ANY product, object, or specific model request. "

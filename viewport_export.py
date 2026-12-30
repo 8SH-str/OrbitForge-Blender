@@ -104,13 +104,14 @@ def export(scene,root):
                 verts.tofile(file)
                 np.asarray(transforms,dtype="f4").transpose(0,2,1).copy().tofile(file)
     frames=[]
-    for frame in range(1,scene.frame_end+1):
+    preview_end=min(scene.frame_end,30*r.fps)
+    for frame in range(1,preview_end+1):
         scene.frame_set(frame)
         frames.append([np.asarray(view.matrix_world.inverted_safe())]+
                       [np.asarray(o.matrix_world) for o in motion.values()])
     np.asarray(frames,dtype="f4").tofile(root/"keys.bin")
     scene.frame_set(1)
     meta=dict(parts=chunks,slots=slots,finishes=finishes,parents=list(motion),projection=np.asarray(lens).tolist(),
-              width=r.resolution_x,height=r.resolution_y,fps=r.fps,frames=scene.frame_end,
+              width=r.resolution_x,height=r.resolution_y,fps=r.fps,frames=preview_end,
               ev=scene.view_settings.exposure)
     (root/"view.json").write_text(json.dumps(meta),encoding="utf8")

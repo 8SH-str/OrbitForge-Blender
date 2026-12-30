@@ -7,8 +7,19 @@ from mathutils import Vector
 from locations import obj, mesh, tube, paint, line, box, light
 
 
+_bends=None
+
+
+def curve(values,t):
+    t=max(0,min(4,4*t))
+    i=min(3,int(t))
+    f=t-i
+    return values[i]+(values[i+1]-values[i])*f*f*(3-2*f)
+
+
 def path(y):
-    return 1.83*sin(.153*y)+.57*sin(.268*y+.4)
+    factor=curve(_bends[0],y/_bends[1]) if _bends else 1.
+    return factor*(1.83*sin(.153*y)+.57*sin(.268*y+.4))
 
 
 def grade(y):
@@ -26,10 +37,13 @@ def height(y,d):
 def trajectory(config):
     fps = config["fps"]
     y = distance = roll = head = bounce = 0
-    cap = {"fast":10.6,"flow":8.5,"gentle":6.3}[config["pace"]]
+    rates={"fast":10.6,"flow":8.5,"gentle":6.3}
+    speeds=[rates[config.get(f"pace_{i}",config["pace"])] for i in range(5)]
+    cap=speeds[0]
     speed = cap*.72
     result = []
     for n in range(config["seconds"]*fps):
+        cap=curve(speeds,n/(config["seconds"]*fps))
         dx = (path(y+.1)-path(y-.1))*5
         dz = (grade(y+.5)-grade(y-.5))
         curvature = (path(y+.5)+path(y-.5)-2*path(y))*4/(1+dx*dx)**1.5
@@ -96,15 +110,15 @@ def uvmesh(name,v,f,uv,mat):
     return o
 
 
-def earth(end,assets,wet):
+def earth(end,assets,wet,start=0):
     floor = pbr("Undergrowth",assets["floor"])
     pbr("Ruts",assets["track"],wet,floor)
     ds = [-32,-25,-20,-16,-13,-11,-9,-7,-6,-5,-4,-3.5,-3,-2.6,-2.2,-2,-1.8,-1.6]
     ds = ds+[i*.1 for i in range(-14,15)]+[-x for x in reversed(ds)]
     verts,uv,faces,track = [],[],[],[]
     w = len(ds)
-    for j in range((end+9)*5):
-        y = j*.2-8
+    for j in range((end-start+9)*5):
+        y = (j+start*5)*.2-8
         for i,d in enumerate(ds):
             verts.append((path(y)+d,y,height(y,d)))
             track.append(max(0,min(1,(1.38-abs(d)+.13*sin(y*1.27+d)+.088*cos(3*y+d*3)+.055*sin(14*y))*2.35)))
@@ -138,13 +152,17 @@ def load_plants(assets):
     return groups
 
 
-def woodland(end,assets,rng):
-    groups = load_plants(assets)
-    bark = pbr("Pine",assets["bark"])
+def woodland(end,assets,rng,start=0,shared=None):
+    groups,bark=shared or (load_plants(assets),pbr("Pine",assets["bark"]))
+    serial=0
     def plant(role,y,d,h,offset=0):
+        nonlocal serial
         data,base,orig = rng.choice(groups[role])
         scale = h/max(.02,orig)
         o = obj(role,data,(path(y)+d,y,height(y,d)-base*scale+offset))
+        if shared:
+            serial+=1
+            o.name=f"{role}.{start}_{serial}"
         o.scale = (scale,scale,scale)
         o.rotation_euler.z = rng.random()*tau
         return o
@@ -152,7 +170,7 @@ def woodland(end,assets,rng):
     verts,uv,faces = [],[],[]
     for side in (-1,1):
         for i in range(int(end*2.5)):
-            y = rng.uniform(-6,end)
+            y = start+rng.uniform(0 if shared else -6,end)
             d = side*rng.uniform(2.2,21)
             z,x = height(y,d)-.45,path(y)+d
             r = rng.uniform(.105,.405)
@@ -176,13 +194,13 @@ def woodland(end,assets,rng):
                 ("rocks",1.55,1.14,2.25,.023,.126,.013),
                 ("grass",3.4,1.36,4.1,.15,.58,.042)]:
             for i in range(int(end*count)):
-                plant(role,rng.uniform(-4,end),side*rng.uniform(near,far),rng.uniform(low,high),-sink)
-    uvmesh("Pine grove",verts,faces,uv,bark)
+                plant(role,start+rng.uniform(0 if shared else -4,end),side*rng.uniform(near,far),rng.uniform(low,high),-sink)
+    uvmesh(f"Pine grove.{start}" if shared else "Pine grove",verts,faces,uv,bark)
     # Small bunches grow down to the irregular shoulder, with sparse gaps.
     for shade in ("4C692C","8E993E","687B31"):
         blades,polys = [],[]
         for i in range(end*11):
-            y = rng.uniform(-3,end)
+            y = start+rng.uniform(0 if shared else -3,end)
             d = rng.choice((-1,1))*rng.uniform(1.22,3.85)
             for j in range(24):
                 a,b = d+rng.uniform(-.13,.13),y+rng.uniform(-.15,.15)
@@ -193,7 +211,7 @@ def woodland(end,assets,rng):
                 blades.extend([(x-.01,b,z),(x+.01,b,z),(x+dx*.36+.008,b+dy*.36,z+h*.76),
                                (x+dx*.36-.008,b+dy*.36,z+h*.76),(x+dx,b+dy,z+h)])
                 polys.extend([(n,n+1,n+2,n+3),(n+3,n+2,n+4)])
-        mesh("Verge",blades,polys,paint(shade))
+        mesh(f"Verge.{start}_{shade}" if shared else "Verge",blades,polys,paint(shade))
 
 
 def bike():
@@ -252,13 +270,14 @@ def bike():
     return root,front,wheel
 
 
-def animate(scene,cfg,travel):
+def animate(scene,cfg,travel,first=1,last=None):
     root,front,wheel = bike()
     cam = scene.camera = obj("Helmet",bpy.data.cameras.new("Action"),(0,0,0))
     cam.data.lens = 12.8 if cfg["width"]>=cfg["height"] else 10.6
     cam.data.clip_start = .035
-    scene.frame_start,scene.frame_end = 1,len(travel)
-    for i,(y,dist,speed,bank,head,bump,brake) in enumerate(travel,1):
+    scene.frame_start,scene.frame_end = first,last or len(travel)
+    lo=max(0,first-4)
+    for i,(y,dist,speed,bank,head,bump,brake) in enumerate(travel[lo:scene.frame_end+3],lo+1):
         yaw = -atan(path(y+.5)-path(y-.5))
         root.location = (path(y),y,height(y,0)-.014)
         root.rotation_euler = (0,bank,yaw)
@@ -278,7 +297,7 @@ def animate(scene,cfg,travel):
                           (front,("location",)),(cam,("location","rotation_quaternion"))]:
             for key in keys:
                 item.keyframe_insert(key,frame=i)
-    scene.frame_set(1)
+    scene.frame_set(first)
 
 
 def atmosphere(scene,cfg,end,rng):
@@ -308,7 +327,7 @@ def atmosphere(scene,cfg,end,rng):
     links.new(layer.outputs["Mist"],mix.inputs[0])
     links.new(layer.outputs["Image"],mix.inputs[1])
     links.new(mix.outputs[0],next(n for n in nodes if n.type=="COMPOSITE").inputs[0])
-    if weather in ("rain","snow"):
+    if weather in ("rain","snow") and cfg["seconds"]<=30:
         flakes = weather=="snow"
         v,f = [],[]
         for i in range(end*60):
@@ -325,14 +344,31 @@ def atmosphere(scene,cfg,end,rng):
             driver.expression = f"14 - ((frame*{(1.5 if flakes else 9)/cfg['fps']}+{14*j})%28)"
 
 
-def build(scene,cfg):
+def build(scene,cfg,travel=None,first=1,last=None):
+    global _bends
+    bend={"wide":.68,"normal":1.,"winding":1.3}
+    rates={"fast":10.6,"flow":8.5,"gentle":6.3}
+    length=cfg["seconds"]*.82*sum(rates[cfg.get(f"pace_{i}",cfg["pace"])] for i in range(5))/5
+    _bends=([bend[cfg.get(f"bend_{i}","normal")] for i in range(5)],length) if cfg["seconds"]>30 else None
     rng = random.Random(cfg["seed"])
     assets = cfg["assets"]["paths"]
-    travel = trajectory(cfg)
-    end = int(travel[-1][0])+42
-    earth(end,assets,cfg["weather"] in ("rain","mist"))
-    woodland(end,assets,rng)
-    animate(scene,cfg,travel)
+    travel = travel or trajectory(cfg)
+    last=last or min(len(travel),30*cfg["fps"])
+    wet=cfg["weather"] in ("rain","mist")
+    if cfg["seconds"]>30:
+        # Deterministic overlapping cells, including shadow casters ahead of each cut.
+        start=int((travel[first-1][0]-48)//24)*24
+        end=(int((travel[last-1][0]+120)//24)+1)*24
+        scene["route_bounds"]=[start,end]
+        earth(end,assets,wet,start)
+        shared=(load_plants(assets),pbr("Pine",assets["bark"]))
+        for cell in range(start,end,24):
+            woodland(24,assets,random.Random(cfg["seed"]*100003+cell),cell,shared)
+    else:
+        end = int(travel[-1][0])+42
+        earth(end,assets,wet)
+        woodland(end,assets,rng)
+    animate(scene,cfg,travel,first,last)
     atmosphere(scene,cfg,end,rng)
     scene.render.use_motion_blur = True
     scene.render.motion_blur_shutter = .15

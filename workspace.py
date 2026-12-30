@@ -1,12 +1,14 @@
 """Live editor, reusable project browser and persistent background render monitor."""
 import json
+import os
 from pathlib import Path
 import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from controls import Button, BG, BOX, PANEL, MINT, MUTED, WHITE, font, px
+from controls import Button, Toggle, BG, BOX, PANEL, MINT, MUTED, WHITE, font, px
 import dispatch
+import night
 from library import LEVELS, PROJECTS, VIDEOS, setup
 from movie import SCENES, write
 
@@ -21,10 +23,26 @@ def clip(x,lo,hi):
     return min(hi,max(lo,x))
 
 
+def duration_label(n):
+    if n%60==0 and n<3600:
+        return f"{n//60} 分钟"
+    return " ".join(f"{v} {unit}" for v,unit in [(n//3600,"小时"),(n//60%60,"分"),(n%60,"秒")] if v)
+
+
+def parse_duration(values):
+    h,m,s=map(int,values)
+    n=h*3600+m*60+s
+    if not (0<=h<=3 and 0<=m<60 and 0<=s<60 and 1<=n<=10800):
+        raise ValueError("时长超出范围")
+    return n
+
+
 def eta(value):
     if value is None:
         return "估算中"
     seconds=int(value)
+    if seconds>=3600:
+        return f"约 {seconds//3600} 时 {seconds//60%60} 分"
     return "正在合成" if seconds<=0 else f"约 {seconds//60} 分 {seconds%60:02} 秒"
 
 
@@ -99,25 +117,107 @@ class Workspace(Editing):
         value.trace_add("write",lambda *_:callback(value.get()))
         return scale
 
+    def duration_picker(self):
+        win=self.window("视频时长",454,210,padding=136)
+        self.label(win,"想拍多长？",19,WHITE,True).pack(anchor="w",padx=22,pady=(18,10))
+        n=self.duration.get()
+        def choose(seconds):
+            win.destroy()
+            self.duration.set(seconds)
+        for group in [(6,12,20,30),(60,300,600,1800)]:
+            row=tk.Frame(win,bg=PANEL)
+            row.pack(fill="x",padx=18,pady=3)
+            for seconds in group:
+                btn=Button(row,duration_label(seconds),lambda s=seconds:choose(s),94,36,"option")
+                btn.pack(side="left",padx=3,expand=True,fill="x")
+                btn.flag("selected",n==seconds)
+        self.label(win,"自定义时长   ·   最长 3 小时",13,WHITE,True).pack(anchor="w",padx=22,pady=(16,6))
+        inputs=[]
+        row=tk.Frame(win,bg=PANEL)
+        row.pack(fill="x",padx=22)
+        for value,unit in [(n//3600,"小时"),(n//60%60,"分"),(n%60,"秒")]:
+            box=tk.Entry(row,width=5,bg=BOX,fg=WHITE,insertbackground=MINT,justify="center",
+                         font=font(16),relief="flat")
+            box.insert(0,str(value))
+            box.pack(side="left",ipady=6)
+            self.label(row,unit,13).pack(side="left",padx=(8,18))
+            inputs.append(box)
+        note=self.label(win,"超过 30 秒会自动分段，最后合成一个视频。",13)
+        note.pack(anchor="w",padx=22,pady=(11,0))
+        def apply(*args):
+            try:
+                choose(parse_duration([e.get().strip() or "0" for e in inputs]))
+            except ValueError:
+                note.config(text="请输入 1 秒到 3 小时，分钟和秒不超过 59。",fg="#ffbf89")
+        Button(win,"使用此时长",apply,148,38,"primary").pack(side="bottom",anchor="e",padx=22,pady=15)
+        win.bind("<Return>",apply)
+        win.grab_set()
+
     def quality_picker(self):
         self.buttons=[item for item in self.buttons if item[0].winfo_exists()]
-        win=self.window("确认生成",465,300)
+        win=self.window("确认生成",500,226,padding=204)
         info=dispatch.gpu()
         recommendation=dispatch.quality(None,info,False)["quality"]
         choice=tk.StringVar(value=recommendation)
-        self.label(win,"选择画质",18,WHITE,True).pack(anchor="w",padx=22,pady=(20,8))
+        n=self.duration.get()
+        detail=f"   ·   {(n+29)//30} 段自动合成" if n>30 else ""
+        self.label(win,duration_label(n)+detail,18,WHITE,True).pack(anchor="w",padx=22,pady=(20,8))
         self.label(win,meter(info),13).pack(anchor="w",padx=22,pady=(0,12))
         opts=self.options(win,choice,[(v,k,"") for k,v in LEVELS.items()])
         opts.pack(fill="x",padx=20)
         self.label(win,"根据可用显存推荐「"+LEVELS[recommendation]+"」" if info else "默认选择高清画质",13,MINT).pack(anchor="w",padx=22,pady=(12,7))
-        self.label(win,"提交后可继续创作或关闭工作台，视频会在后台生成。",13).pack(anchor="w",padx=22)
+        space=self.label(win,"",13)
+        space.pack(anchor="w",padx=22)
+        bedtime=tk.BooleanVar(value=False)
+        off=tk.BooleanVar(value=False)
+        def toggle(text,var):
+            row=tk.Frame(win,bg=PANEL)
+            row.pack(fill="x",padx=22,pady=(13,0))
+            self.label(row,text,15,WHITE,True).pack(side="left")
+            switch=Toggle(row,var)
+            switch.pack(side="right")
+            return switch
+        toggle("睡前渲染",bedtime)
+        temp=night.temperature()
+        protection="自动防睡眠" if os.name=="nt" else "请在系统中关闭睡眠"
+        heat="无法读取显卡温度" if temp is None else f"显卡 {temp}°C，过热时暂停"
+        self.label(win,f"{protection}  ·  {heat}  ·  空间不足暂停",12).pack(anchor="w",padx=22,pady=(4,0))
+        power=toggle("本次队列全部成功后关机",off)
+        note=self.label(win,"",12)
+        note.pack(anchor="w",padx=22,pady=(4,0))
         def submit():
+            if off.get() and not messagebox.askyesno("确认自动关机",
+                    "请先保存其他工作。队列全部成功后会倒计时 60 秒，可随时取消。确定启用？",parent=win,default="no"):
+                return
             self.quality.set(choice.get())
             self.sync()
             win.destroy()
-            self.submit_job()
-        Button(win,"加入渲染队列",submit,166,42,"primary","play").pack(side="bottom",anchor="e",padx=20,pady=18)
-        choice.trace_add("write",lambda *a:self.sync())
+            self.submit_job(bedtime.get(),off.get())
+        start=Button(win,"加入渲染队列",submit,188,42,"primary","play")
+        start.pack(side="bottom",anchor="e",padx=20,pady=18)
+        def refresh(*args):
+            self.sync()
+            cfg=dispatch.quality(choice.get(),info,False)
+            cfg.update(seconds=n,fps=24,scene=read(self.job/"config.json")["scene"])
+            need=night.estimate(cfg)+2*(self.job/"scene.blend").stat().st_size
+            try:
+                avail=night.free(self.output_dir.get())
+            except OSError:
+                avail=0
+            space.config(text=f"预计需要 {need/night.GIB:.1f} GB   ·   可用 {avail/night.GIB:.1f} GB"+
+                         ("，请更换目录" if avail<need else ""),fg=MUTED if avail>=need else "#ffbf89")
+            start.active(avail>=need)
+            start.title="开始睡前渲染" if bedtime.get() else "加入渲染队列"
+            start.paint()
+            enabled=bedtime.get() and os.name=="nt"
+            if not enabled:
+                off.set(False)
+            power.active(enabled)
+            note.config(text="关机前倒计时 60 秒。新增、暂停或失败会取消关机。" if enabled else
+                        "默认保持开机。启用睡前渲染后可选择关机。" if os.name=="nt" else "自动关机仅支持 Windows。")
+        choice.trace_add("write",refresh)
+        bedtime.trace_add("write",refresh)
+        refresh()
         win.grab_set()
 
     def press(self,e):
@@ -179,7 +279,7 @@ class Workspace(Editing):
         self.image=ImageTk.PhotoImage(im.resize((max(1,int(im.width*factor)),max(1,int(im.height*factor))),
                                                Image.Resampling.LANCZOS if fine else Image.Resampling.BILINEAR))
         self.picture.configure(image=self.image)
-        self.badge.config(text="精细预览" if fine else "实时预览")
+        self.badge.config(text="预览前 30 秒" if self.duration.get()>30 else "精细预览" if fine else "实时预览")
         if not fine and not self.playing and self.hd:
             self.refine_id=self.root.after(180,self.draw_live,True)
         self.timer.config(text=f"{self.idx/self.live.meta['fps']:.1f} / {self.live.frames/self.live.meta['fps']:.0f} 秒")
@@ -287,29 +387,34 @@ class Workspace(Editing):
         self.caption.config(text=SCENES[cfg["scene"]])
         self.switch("ready")
         self.context.pack(side="right")
-        self.badge.config(text="实时预览")
-        self.subtitle.config(text="拖动物体 · 滚轮缩放 · 右键操作")
+        self.badge.config(text="预览前 30 秒" if cfg["seconds"]>30 else "实时预览")
+        self.subtitle.config(text="成片 "+duration_label(cfg["seconds"])+" · 自动分段" if cfg["seconds"]>30
+                             else "拖动物体 · 滚轮缩放 · 右键操作")
         self.context.config(text="按住 Shift 拖动环视")
         self.root.update_idletasks()
         self.draw_live()
-        self.state.set("构图自动保存到「我的项目」，确认满意后再生成视频。")
+        self.state.set(("成片 "+duration_label(cfg["seconds"])+"，预览开头 30 秒。确认后点「生成视频」。")
+                       if cfg["seconds"]>30 else "构图自动保存到「我的项目」，确认满意后再生成视频。")
 
-    def submit_job(self):
+    def submit_job(self,bedtime=False,poweroff=False):
         if not self.live or self.approved!=self.brief():
             self.state.set("请重新打开预览，再加入队列。")
             return
         try:
-            dispatch.enqueue(self.job,self.tool.get(),self.xform,self.quality.get(),Path(self.output_dir.get()))
+            dispatch.enqueue(self.job,self.tool.get(),self.xform,self.quality.get(),Path(self.output_dir.get()),
+                             bedtime=bedtime,poweroff=poweroff)
             self.state.set("已加入后台队列，可以继续修改画面，或新建其他任务。")
             self.queue_panel()
         except (OSError,ValueError) as e:
             messagebox.showerror("无法提交",str(e),parent=self.root)
 
-    def window(self,title,w,h):
-        w,h=px(w),px(h)
+    def window(self,title,w,h,padding=0):
         win=tk.Toplevel(self.root,bg=PANEL)
         win.title("OrbitForge · "+title)
-        win.geometry(f"{w}x{h}+{max(0,self.root.winfo_rootx()+40)}+{max(0,self.root.winfo_rooty()+45)}")
+        w,h=min(px(w),win.winfo_screenwidth()-25),min(px(h)+padding,win.winfo_screenheight()-88)
+        x=max(0,min(win.winfo_screenwidth()-w-12,self.root.winfo_rootx()+(self.root.winfo_width()-w)//2))
+        y=max(0,min(win.winfo_screenheight()-h-64,self.root.winfo_rooty()+(self.root.winfo_height()-h)//2))
+        win.geometry(f"{w}x{h}+{x}+{y}")
         win.minsize(w,h)
         win.bind("<Escape>",lambda e:win.destroy())
         return win
@@ -377,7 +482,7 @@ class Workspace(Editing):
         self.label(win,"渲染队列",18,WHITE,True).pack(anchor="w",padx=18,pady=(18,4))
         info=self.label(win,meter(self.device),13,MINT)
         info.pack(anchor="w",padx=18)
-        tv=self.table(win,[("任务",320),("状态",118),("已完成",93),("预计剩余",124),("恢复次数",76)])
+        tv=self.table(win,[("任务",250),("状态",116),("已完成",144),("预计剩余",126),("恢复次数",76)])
         notice=self.label(win,"",12)
         notice.pack(padx=18,anchor="w")
         bar=tk.Frame(win,bg=PANEL)
@@ -395,17 +500,24 @@ class Workspace(Editing):
                 self.open_path(folder/row["notice"] if action=="play" and row["state"]=="done" else folder)
         for label,op in [("暂停","pause"),("继续 / 重试","resume"),("打开文件夹","folder"),("播放成片","play")]:
             Button(bar,label,lambda key=op:act(key),118).pack(side="left",padx=3)
+        cancel=Button(bar,"取消自动关机",dispatch.disarm,142,36,"normal")
         def refresh(i=0):
             if not win.winfo_exists():
                 return
             if i%5==0:
-                info.config(text=meter(dispatch.gpu()))
+                temp=night.temperature()
+                info.config(text=meter(dispatch.gpu())+("   ·   温度不可用" if temp is None else f"   ·   {temp}°C"))
+            if dispatch.armed():
+                cancel.pack(side="right")
+            else:
+                cancel.pack_forget()
             for row in reversed(dispatch.rows()):
                 uid=row["id"]
                 tasks[uid]=row
                 st=row["state"]
-                values=(row["title"],dispatch.STATES[st],f"{row['done']} / {row['total']}",
-                        eta(row["eta"]) if st=="working" else "—",row["attempts"])
+                hot=st=="working" and (Path(row["folder"])/"hot.flag").exists()
+                values=(row["title"],"等待降温" if hot else dispatch.STATES[st],f"{row['done']} / {row['total']}",
+                        eta(row["eta"]) if st=="working" and not hot else "—",row["attempts"])
                 if tv.exists(uid):
                     tv.item(uid,values=values)
                 else:
@@ -415,5 +527,6 @@ class Workspace(Editing):
             row=tasks.get(tv.selection()[0]) if tv.selection() else None
             notice.config(text=(row["notice"][:75] if row and row["notice"] else
                                 "关闭此窗口或工作台不会取消后台队列。暂停会等待当前帧保存。"))
-            win.after(900,refresh,i+1)
+            win.refresh_id=win.after(900,refresh,i+1)
         refresh()
+        win.bind("<Destroy>",lambda event:win.after_cancel(win.refresh_id) if event.widget==win else None)

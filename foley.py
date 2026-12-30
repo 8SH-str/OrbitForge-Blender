@@ -5,13 +5,24 @@ import random
 import wave
 
 
-def synth(travel,fps,dest):
+def synth(travel,fps,dest,check=None):
+    with wave.open(str(dest),"wb") as audio:
+        audio.setparams((2,2,44100,0,"NONE",""))
+        _stream(travel,fps,audio,check)
+
+
+def _stream(travel,fps,audio,check):
     rng = random.Random(294)
     rate = 44100
     n = round(len(travel)*rate/fps)
     samples = array.array("h")
     wind = mid = tick = impact = wide = phase = 0.
     for i in range(n):
+        if i%rate==0:
+            if check:
+                check()
+            audio.writeframesraw(samples.tobytes())
+            del samples[:]
         j = min(len(travel)-1,int(i*fps/rate))
         _,_,speed,bank,_,bump,braking = travel[j]
         s = speed/10
@@ -33,6 +44,4 @@ def synth(travel,fps,dest):
         for side in [-1,1]:
             x = gain*((body+grit)*(1+bank*side*.38)+wide*.096*side)
             samples.append(round(31000*math.tanh(x/31000)))
-    with wave.open(str(dest),"wb") as audio:
-        audio.setparams((2,2,rate,0,"NONE",""))
-        audio.writeframes(samples.tobytes())
+    audio.writeframesraw(samples.tobytes())

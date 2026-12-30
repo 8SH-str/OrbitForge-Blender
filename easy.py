@@ -12,7 +12,7 @@ from controls import BG, PANEL, BOX, EDGE, MINT, WHITE, MUTED, INK, Button, Togg
 from controls import native_dpi,px
 from movie import write
 from studio import locate
-from workspace import Workspace, PROJECTS
+from workspace import Workspace, PROJECTS, duration_label
 
 ROOT = Path(__file__).resolve().parent
 SUGGEST = {
@@ -26,7 +26,7 @@ SUGGEST = {
 class Easy(Workspace):
     def __init__(self,root):
         self.root = root
-        root.title("OrbitForge 3.6    ·    轻松创作")
+        root.title("OrbitForge 3.7    ·    轻松创作")
         root.configure(bg=BG)
         root.minsize(px(910),px(650))
         root.geometry(f"{min(px(1460),root.winfo_screenwidth()-36)}x{min(px(860),root.winfo_screenheight()-94)}")
@@ -129,7 +129,12 @@ class Easy(Workspace):
         field(self.label(left,"画面方向",14,WHITE,True),4,10,4)
         field(self.options(left,self.vertical,[("电脑横屏",False,"monitor"),("手机竖屏",True,"phone")]),5)
         field(self.label(left,"视频时长",14,WHITE,True),6,9,4)
-        field(self.options(left,self.duration,[(f"{s} 秒",s,"") for s in (6,12,20,30)]),7)
+        times=tk.Frame(left,bg=PANEL)
+        field(times,7)
+        quick=self.options(times,self.duration,[("6 秒",6,""),("12 秒",12,""),("30 秒",30,"")])
+        quick.pack(side="left",fill="x",expand=True)
+        self.length_btn=Button(times,"长视频 / 自定义",self.duration_picker,124,38,"option",size=13)
+        self.length_btn.pack(side="right",padx=(6,0))
         row=tk.Frame(left,bg=PANEL)
         field(row,8,9)
         self.label(row,"Codex 智能选景",15,WHITE,True).pack(side="left")
@@ -430,6 +435,11 @@ class Easy(Workspace):
             self.changed()
 
     def changed(self,*args):
+        n=self.duration.get()
+        custom=n not in (6,12,30)
+        value=duration_label(n) if n%60==0 or n<60 else f"{n//3600:02}:{n//60%60:02}:{n%60:02}"
+        self.length_btn.title=value+"  ▾" if custom else "长视频 / 自定义"
+        self.length_btn.flag("selected",custom)
         if self.restore:
             return
         self.sync_source()
@@ -454,7 +464,7 @@ class Easy(Workspace):
             self.state.set("设置已更改。请重新预览，确认新画面后再生成。")
         if self.mode in ("idle","dirty"):
             self.subtitle.config(text=("手机竖屏  ·  9:16" if self.vertical.get() else "电脑横屏  ·  16:9")+
-                                 f"     /     {self.duration.get()} 秒")
+                                 "     /     "+duration_label(self.duration.get()))
             if self.cover:
                 example=SUGGEST[self.cover]
                 if self.desc.get("1.0","end").strip() not in (example,"几何圆环产品转台展示"):

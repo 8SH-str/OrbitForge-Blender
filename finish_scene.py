@@ -1,7 +1,6 @@
 """Apply non-destructive workspace edits to a Blender render copy."""
 import math
 import random
-from pathlib import Path
 
 import bpy
 from mathutils import Matrix,Vector
@@ -116,14 +115,23 @@ def precipitation(scene,snow):
     from locations import paint,mesh
     rng=random.Random(171)
     centers=[]
-    for i in range(1,scene.frame_end+1,8):
-        scene.frame_set(i)
-        centers.append(scene.camera.matrix_world.translation.copy())
+    if "route_bounds" in scene:
+        import trail
+        start,end=scene["route_bounds"]
+        for y in range(start,end,3):
+            centers.append(Vector((trail.path(y),y,trail.grade(y)+1.5)))
+    else:
+        for i in range(1,scene.frame_end+1,max(8,scene.frame_end//180)):
+            scene.frame_set(i)
+            centers.append(scene.camera.matrix_world.translation.copy())
     scene.frame_set(1)
     v,f=[],[]
-    count=min(17000,1300+len(centers)*130)
-    for _ in range(count):
-        pos=rng.choice(centers)
+    route="route_bounds" in scene
+    count=len(centers)*130 if route else min(17000,1300+len(centers)*130)
+    for index in range(count):
+        pos=centers[index//130] if route else rng.choice(centers)
+        if route and index%130==0:
+            rng.seed(171+round(pos.y))
         x,y,z=[pos[i]+rng.uniform(-11,11) for i in range(3)]
         w,h=(.018,.026) if snow else (.004,.14)
         k=len(v)
@@ -138,7 +146,7 @@ def precipitation(scene,snow):
         obj.driver_add("location",2).driver.expression=f"22-((frame*{(1.6 if snow else 10)/scene.render.fps}+{i*22})%44)"
 
 
-def atmosphere(scene,edits):
+def atmosphere(scene,edits,root):
     opt=edits["look"]
     weather=opt["weather"]
     tint=changes.palette(opt)
@@ -166,7 +174,7 @@ def atmosphere(scene,edits):
         world.use_nodes=True
         tree=world.node_tree
         node=tree.nodes.new("ShaderNodeTexEnvironment")
-        node.image=bpy.data.images.load(str(changes.resource(Path(bpy.data.filepath).parent,edits["sky"])/"sky.hdr"))
+        node.image=bpy.data.images.load(str(changes.resource(root,edits["sky"])/"sky.hdr"))
         bg=next(n for n in tree.nodes if n.type=="BACKGROUND")
         tree.links.new(node.outputs[0],bg.inputs["Color"])
         bg.inputs["Strength"].default_value=.8
@@ -232,7 +240,7 @@ def apply(scene,settings,root):
         return
     scene.frame_set(1)
     objects(scene,edits,root)
-    atmosphere(scene,edits)
+    atmosphere(scene,edits,root)
     if edits.get("sky") or edits["objects"]:
         bpy.ops.file.pack_all()
     scene.frame_set(1)

@@ -151,7 +151,7 @@ class Toggle(Button):
         on=self.var.get()
         rect(self,2,3,46,25,11,MINT if on else "#4a5662",WHITE if self.focused else None)
         x=34 if on else 14
-        self.create_oval(x-8,6,x+8,22,fill=INK if on else WHITE,outline="")
+        self.create_oval(x-8,6,x+8,22,fill=MUTED if self["state"]=="disabled" else INK if on else WHITE,outline="")
         self.scale("all",0,0,SCALE,SCALE)
 
 

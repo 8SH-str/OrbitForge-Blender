@@ -5,6 +5,7 @@ import json
 import struct
 import sys
 import time
+import zlib
 
 import bpy
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -15,9 +16,27 @@ def complete(file,width,height):
         return False
     with file.open("rb") as src:
         head = src.read(24)
-        src.seek(-12,2)
-        return (head.startswith(b"\x89PNG\r\n\x1a\n") and head[16:]==struct.pack(">II",width,height)
-                and src.read()==bytes.fromhex("0000000049454e44ae426082"))
+        if not head.startswith(b"\x89PNG\r\n\x1a\n") or head[16:]!=struct.pack(">II",width,height):
+            return False
+        src.seek(8)
+        while True:
+            chunk=src.read(8)
+            if len(chunk)!=8:
+                return False
+            size=int.from_bytes(chunk[:4],"big")
+            if size>64*1024*1024:
+                return False
+            data=src.read(size)
+            if len(data)!=size or src.read(4)!=struct.pack(">I",zlib.crc32(data,zlib.crc32(chunk[4:]))):
+                return False
+            if chunk[4:]==b"IEND":
+                return size==0
+
+
+def wait_guard(root):
+    while (root/"hot.flag").exists() and not (root/"pause.flag").exists():
+        time.sleep(1)
+    return (root/"pause.flag").exists()
 
 
 def render():
@@ -25,9 +44,25 @@ def render():
     root = blend.parent
     scene = bpy.context.scene
     managed="--managed" in sys.argv
+    partial="--part" in sys.argv
+    rebuild="--rebuild" in sys.argv
+    if partial:
+        pos=sys.argv.index("--part")
+        first,last=map(int,sys.argv[pos+1:pos+3])
+        root=Path(sys.argv[pos+3])
+    if rebuild:
+        import trail
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene=bpy.context.scene
+        config=json.loads((root/"config.json").read_bytes())
+        scene.render.fps=config["fps"]
+        scene.render.engine="CYCLES"
+        motion=json.loads((root/"motion.json").read_bytes())
+        trail.build(scene,config,motion,first,last)
+        del motion
     if managed:
         settings=json.loads((root/"config.json").read_bytes())
-        if blend.name=="input.blend":
+        if rebuild or blend.name=="input.blend":
             edits=settings["edits"]
             import finish_scene
             finish_scene.apply(scene,settings,root)
@@ -44,17 +79,20 @@ def render():
             scene.render.resolution_x,scene.render.resolution_y=w,h
             scene.render.resolution_percentage=100
             blend=root/"final.blend"
-            temp=root/"freezing.blend"
-            bpy.ops.wm.save_as_mainfile(filepath=str(temp),copy=True,relative_remap=False)
-            temp.replace(blend)
+            if not rebuild:
+                temp=root/"freezing.blend"
+                bpy.ops.wm.save_as_mainfile(filepath=str(temp),copy=True,relative_remap=False)
+                temp.replace(blend)
     frames = root/"frames"
     frames.mkdir(exist_ok=True)
     tag = frames/"project.sha256"
-    with blend.open("rb") as f:
+    with ((root/"config.json") if partial else blend).open("rb") as f:
         digest = hashlib.file_digest(f,"sha256").hexdigest()
     if tag.exists() and tag.read_text()!=digest or not tag.exists() and any(frames.iterdir()):
         raise ValueError("Project changed, use a fresh output folder")
-    tag.write_text(digest)
+    temp_tag=root/"frame-tag.tmp"
+    temp_tag.write_text(digest)
+    temp_tag.replace(tag)
     r = scene.render
     w,h,fps,n = r.resolution_x,r.resolution_y,r.fps,scene.frame_end
     sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -74,8 +112,14 @@ def render():
         return
     names = []
     elapsed=None
-    for j in range(1,n+1):
-        if managed and (root/"pause.flag").exists():
+    if not partial:
+        first,last=1,n
+    else:
+        n=settings["seconds"]*fps
+        if not 1<=first<=last<=n or last>scene.frame_end:
+            raise ValueError("Invalid segment range")
+    for j in range(first,last+1):
+        if managed and wait_guard(root):
             return
         image = frames/f"frame{j:06d}.png"
         names.append(image)
@@ -95,6 +139,8 @@ def render():
                 record.write_text(json.dumps(dict(frame=j,eta=round((n-j)*elapsed))))
                 record.replace(root/"progress.json")
         print(f"FRAME {j}/{n}",flush=True)
+    if partial:
+        return
     movie = bpy.data.scenes.new("Delivery")
     editor = movie.sequence_editor_create()
     strips = editor.strips if hasattr(editor,"strips") else editor.sequences

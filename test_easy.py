@@ -23,7 +23,7 @@ class Planning(unittest.TestCase):
         shot = movie.config(movie.local("森林骑行"),6,True,"normal")
         self.assertEqual((shot["width"],shot["height"],shot["fps"]),(720,1280,24))
         with self.assertRaises(ValueError):
-            movie.config(shot,500,False,"normal")
+            movie.config(shot,10801,False,"normal")
 
     def test_review(self):
         cfg = dict(pitch=0,exposure=0,seed=91)

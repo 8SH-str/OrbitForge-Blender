@@ -1,4 +1,4 @@
-# OrbitForge 3.6 · Blender video creation with optional Codex direction
+# OrbitForge 3.7 · Blender video creation with optional Codex direction
 
 [简体中文](README.md) · [Download current workspace](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
@@ -22,6 +22,16 @@ In **素材库** enter a description and press **Codex 生成**. This sends the 
 - **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续 / 重试** in the queue. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
 - **Object turntables** can use Codex to pick a compatible glTF from the Poly Haven catalog. Other environments use fixed templates. Without Codex, scene selection runs locally and studio uses the built-in ribbon. The app cannot invent arbitrary new assets.
 - **Assets** come from [Poly Haven](https://polyhaven.com/our-api) under [CC0](https://polyhaven.com/license). First use of a ride requires network access even in local mode. See sources.json inside the job folder. Set ORBITFORGE_CACHE to move the default Library/PolyHaven directory. Tests that specify a cache may download missing assets.
+
+## 3.7 Long videos and overnight rendering
+
+Select **长视频 / 自定义** for a duration from one second to three hours. The editor previews the first 30 seconds. Reinstall dependencies after upgrading for the FFmpeg encoder. Each 30-second batch runs in a separate Blender process. A ride uses one global trajectory, overlapping forest cells and one continuous audio track. Optional Codex planning controls speed and bends along the route. Other scenes stretch one shot over the selected time. For a long ride, `final.blend` contains the first section.
+
+Verified batches replace temporary PNGs. The app removes intermediate clips after decoding and checking the final frame count. Keep the job directory in place and reopen the desktop after an interruption. Pause takes effect after a frame or encoding step. Free space below 1 GB requests a pause.
+
+Select **生成视频** then **睡前渲染** to inhibit idle sleep on Windows. Keep the computer plugged in and ventilated. Monitoring uses the first NVIDIA card if readable. At 85°C it waits after the current frame and resumes at or below 75°C. If telemetry disappears during cooldown, the app pauses after three missed readings.
+
+Shutdown is off by default and requires a second confirmation. Save other work before opting in. Cancel in the queue or during the 60-second countdown. New jobs, pauses, failures or retries cancel the previous request. Rebooting never re-arms shutdown.
 
 ## Edit a saved scene
 

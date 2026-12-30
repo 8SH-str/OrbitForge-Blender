@@ -37,8 +37,8 @@ def local(text):
 
 
 def config(shot,seconds,vertical,quality):
-    if not isinstance(seconds,int) or not 1<=seconds<=30 or shot["scene"] not in SCENES:
-        raise ValueError("请选用 1 至 30 秒的镜头")
+    if type(seconds) is not int or not 1<=seconds<=10800 or shot["scene"] not in SCENES:
+        raise ValueError("请选择 1 秒到 3 小时的时长")
     w,h,samples = {"draft":(768,432,6),"normal":(1280,720,16),"high":(1920,1080,32)}[quality]
     if vertical:
         w,h = h,w
@@ -118,8 +118,14 @@ def run(job,exe,action,report=print):
         if asset_id:
             shot={"scene":"studio","weather":"sun"}
         else:
-            shot = copilot.plan(request["text"],CACHE) if use_ai else local(request["text"])
+            if use_ai and request["seconds"]>30:
+                report("Codex 正在规划整段镜头和骑行节奏")
+                shot=copilot.plan(request["text"],CACHE,request["seconds"])
+            else:
+                shot = copilot.plan(request["text"],CACHE) if use_ai else local(request["text"])
         cfg = config(shot,request["seconds"],request["vertical"],request["quality"])
+        if cfg["seconds"]>30 and action!="layout":
+            raise ValueError("长视频请用工作台打开实时预览并加入渲染队列。")
         if cfg["scene"]=="ride":
             report("正在从 Poly Haven 获取并校验森林素材，首次下载需要一些时间")
             cfg["assets"] = prepare(CACHE,shot)

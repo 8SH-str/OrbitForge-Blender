@@ -262,6 +262,11 @@ class Editing:
         self.transcript.delete("1.0","end")
         self.command.delete("1.0","end")
         self.say("当前镜头\n"+self.brief()["text"],"user")
+        if cfg["scene"]=="ride" and "pace_0" in cfg:
+            pace={"gentle":"慢行","flow":"匀速","fast":"加速"}
+            bend={"wide":"缓弯","normal":"常规弯","winding":"连续弯"}
+            self.say("全程路线分五个控制点\n"+" → ".join(
+                pace[cfg[f"pace_{i}"]]+"·"+bend[cfg[f"bend_{i}"]] for i in range(5)))
         self.say("告诉我想改哪里，例如「把雾调薄一点，保留其他设置」。要改物体，请先在画面里选中它。")
         self.shelf.refresh("全部素材")
         self.sync_edit()
