@@ -1,4 +1,4 @@
-# OrbitForge 3 · Blender video creation with optional Codex direction
+# OrbitForge 3.1 · Blender video creation with optional Codex direction
 
 [简体中文](README.md) · [Download current workspace](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [Watch the six-second descent](docs/downhill.mp4)
 
@@ -8,12 +8,16 @@ Select a scene card to replace the brief and example image. Click the preview to
 
 ## Start here
 
-Use Windows, Blender 4.3.2 and Python 3.10+ with Tk. Extract the ZIP and run **工作台.cmd** or `python easy.py`. The UI is in Chinese. Enter a brief such as “First-person mountain bike ride down a misty forest trail.” Choose desktop landscape or phone portrait and the duration. Click **先看预览** to review the shot, then **生成视频** to render and **打开文件夹** to find the MP4. Settings (设置) include the Blender path, output folder and quality. The default is 720p.
+Use Windows, Blender 4.3.2, OpenGL 3.3 and Python 3.10+ with Tk. Extract the ZIP, run `python -m pip install -r requirements.txt` and open **工作台.cmd** or run `python easy.py`. Enter a brief, pick the orientation and duration, then click **打开实时预览**. Drag to reframe, scroll to zoom, adjust brightness and scrub the timeline. The live view simplifies lighting, weather and geometry. **我的项目** reopens the saved scene and framing offline.
 
-- **Optional Codex** uses the signed-in [Codex CLI](https://developers.openai.com/codex/cli/) for planning, catalog selection and preview review. The checkbox defaults on if the CLI is detected. It sends the brief, candidate names and preview images to Codex and consumes usage. A read-only CLI session returns constrained JSON. The app can retry framing, exposure or layout once. No model-generated code is run.
-- **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续骑行** and your own job folder containing final.blend. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
+Choose **生成视频** for a VRAM-based recommendation. Select **快速生成** (432p), **高清画质** (720p) or **极致画质** (1080p) and click **加入渲染队列** to snapshot the current composition. **任务队列** shows memory usage, progress and estimated frame time remaining. The queue runs serially after the window closes. Pause takes effect between frames. A failed job gets one CPU retry. Completion displays a short desktop alert. Reopen the workspace after restarting the computer to recover pending jobs.
+
+The default root is `E:\OrbitForge` on Windows with drive E available, otherwise `~/OrbitForge`. Override it with `ORBITFORGE_HOME`. See Projects for saved scenes, Videos for completed renders and Queue for the database. **素材库** shows reusable local assets. Select a cached model for a new turntable with **用模型制作转台**.
+
+- **Optional Codex** uses the signed-in [Codex CLI](https://developers.openai.com/codex/cli/) for planning and catalog selection. The checkbox defaults on if the CLI is detected. It sends the brief and candidate names to Codex and consumes usage. A read-only CLI session returns constrained JSON. No model-generated code is run.
+- **Rides** use procedural terrain, instanced vegetation, a simplified rider rig, weather presets and synthesized stereo effects. Motion approximates acceleration, steering and damping. No full-body physics or jump simulation. Resume an interrupted render with **继续 / 重试** in the queue. Frames with missing or invalid PNG headers/trailers are regenerated. Keep the project unchanged.
 - **Object turntables** can use Codex to pick a compatible glTF from the Poly Haven catalog. Other environments use fixed templates. Without Codex, scene selection runs locally and studio uses the built-in ribbon. The app cannot invent arbitrary new assets.
-- **Assets** come from [Poly Haven](https://polyhaven.com/our-api) under [CC0](https://polyhaven.com/license). First use of a ride requires network access even in local mode. See sources.json inside the job folder. Set ORBITFORGE_CACHE to move the default ~/.cache/orbitforge/polyhaven directory. Tests that specify a cache may download missing assets.
+- **Assets** come from [Poly Haven](https://polyhaven.com/our-api) under [CC0](https://polyhaven.com/license). First use of a ride requires network access even in local mode. See sources.json inside the job folder. Set ORBITFORGE_CACHE to move the default Library/PolyHaven directory. Tests that specify a cache may download missing assets.
 
 ## Advanced workspace
 

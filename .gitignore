@@ -2,5 +2,7 @@ __pycache__/
 *.py[cod]
 *.blend[0-9]*
 renders/
+runtime/
+.venv/
 .DS_Store
 Thumbs.db

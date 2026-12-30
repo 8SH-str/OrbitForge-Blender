@@ -3,6 +3,8 @@ from pathlib import Path
 import hashlib
 import json
 import struct
+import sys
+import time
 
 import bpy
 
@@ -20,6 +22,28 @@ def complete(file,width,height):
 def render():
     blend = Path(bpy.data.filepath)
     root = blend.parent
+    scene = bpy.context.scene
+    managed="--managed" in sys.argv
+    if managed:
+        settings=json.loads((root/"config.json").read_bytes())
+        if blend.name=="input.blend":
+            edits=settings["edits"]
+            camera=scene.camera.data
+            if camera.type=="ORTHO":
+                camera.ortho_scale/=edits["zoom"]
+            else:
+                camera.lens*=edits["zoom"]
+            w,h=settings["width"],settings["height"]
+            camera.shift_x-=edits["x"]*w/max(w,h)
+            camera.shift_y-=edits["y"]*h/max(w,h)
+            scene.view_settings.exposure+=edits["ev"]
+            scene.cycles.samples=settings["samples"]
+            scene.render.resolution_x,scene.render.resolution_y=w,h
+            scene.render.resolution_percentage=100
+            blend=root/"final.blend"
+            temp=root/"freezing.blend"
+            bpy.ops.wm.save_as_mainfile(filepath=str(temp),copy=True,relative_remap=False)
+            temp.replace(blend)
     frames = root/"frames"
     frames.mkdir(exist_ok=True)
     tag = frames/"project.sha256"
@@ -28,10 +52,8 @@ def render():
     if tag.exists() and tag.read_text()!=digest or not tag.exists() and any(frames.iterdir()):
         raise ValueError("Project changed, use a fresh output folder")
     tag.write_text(digest)
-    scene = bpy.context.scene
     r = scene.render
     w,h,fps,n = r.resolution_x,r.resolution_y,r.fps,scene.frame_end
-    import sys
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     import orbitforge
     orbitforge.bpy = bpy
@@ -43,10 +65,14 @@ def render():
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
     orbitforge.configure(scene,opts)
     names = []
+    elapsed=None
     for j in range(1,n+1):
+        if managed and (root/"pause.flag").exists():
+            return
         image = frames/f"frame{j:06d}.png"
         names.append(image)
         if not complete(image,w,h):
+            start=time.monotonic()
             scene.frame_set(j)
             tmp = frames/"partial.png"
             r.filepath = str(tmp)
@@ -54,6 +80,12 @@ def render():
             if not complete(tmp,w,h):
                 raise RuntimeError("Frame interrupted")
             tmp.replace(image)
+            delta=time.monotonic()-start
+            elapsed=delta if elapsed is None else .72*elapsed+.28*delta
+            if managed:
+                record=root/"report.tmp"
+                record.write_text(json.dumps(dict(frame=j,eta=round((n-j)*elapsed))))
+                record.replace(root/"progress.json")
         print(f"FRAME {j}/{n}",flush=True)
     movie = bpy.data.scenes.new("Delivery")
     editor = movie.sequence_editor_create()
@@ -70,15 +102,16 @@ def render():
     enc.image_settings.file_format = "FFMPEG"
     enc.ffmpeg.format,enc.ffmpeg.codec = "MPEG4","H264"
     enc.ffmpeg.constant_rate_factor = "HIGH"
-    strips.new_sound("Wheels",str(root/"ride.wav"),2,1)
-    enc.ffmpeg.audio_codec = "AAC"
-    enc.ffmpeg.audio_bitrate = 192
+    if (root/"ride.wav").is_file():
+        strips.new_sound("Wheels",str(root/"ride.wav"),2,1)
+        enc.ffmpeg.audio_codec = "AAC"
+        enc.ffmpeg.audio_bitrate = 192
     tmp = root/"encoding.mp4"
     enc.filepath = str(tmp)
     bpy.ops.render.render(animation=True,scene=movie.name)
     if not tmp.is_file() or tmp.stat().st_size<1000:
         raise RuntimeError("Video encode failed")
-    tmp.replace(root/"ride.mp4")
+    tmp.replace(root/("video.mp4" if managed and settings["scene"]!="ride" else "ride.mp4"))
 
 if __name__=="__main__":
     render()

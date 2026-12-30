@@ -13,7 +13,7 @@ from haven import prepare
 from orbitforge import MOTIONS
 
 ROOT = Path(__file__).resolve().parent
-CACHE = Path(os.getenv("ORBITFORGE_CACHE",Path.home()/".cache"/"orbitforge"/"polyhaven"))
+from library import CACHE, remember
 SCENES = {"ride":"森林骑行","studio":"产品转台","car":"汽车展台","gallery":"水岸拱廊","forest":"风格化林间公路"}
 
 
@@ -82,17 +82,25 @@ def run(job,exe,action,report=print):
             if status.returncode:
                 raise RuntimeError("Blender 渲染失败，请查看任务目录的 render.log")
     config_file = job/"config.json"
-    if action=="preview":
+    if action in ("preview","layout"):
         request = json.loads((job/"brief.json").read_bytes())
         use_ai = request["codex"]
         report("Codex 正在选择场景与素材" if use_ai else "正在匹配本地场景")
-        shot = copilot.plan(request["text"],CACHE) if use_ai else local(request["text"])
+        asset_id=request.get("asset_id")
+        if asset_id:
+            shot={"scene":"studio","weather":"sun"}
+        else:
+            shot = copilot.plan(request["text"],CACHE) if use_ai else local(request["text"])
         cfg = config(shot,request["seconds"],request["vertical"],request["quality"])
         if cfg["scene"]=="ride":
             report("正在从 Poly Haven 获取并校验森林素材，首次下载需要一些时间")
             cfg["assets"] = prepare(CACHE,shot)
             write(job/"sources.json",cfg["assets"]["sources"])
-        if use_ai and cfg["scene"]=="studio":
+        if asset_id:
+            report("正在复用本地模型和贴图")
+            cfg["assets"]=prepare(CACHE,subject=asset_id)
+            write(job/"sources.json",cfg["assets"]["sources"])
+        elif use_ai and cfg["scene"]=="studio":
             report("Codex 正在检索 Poly Haven 的物品模型")
             model = copilot.subject(request["text"],CACHE)
             if model:
@@ -103,6 +111,12 @@ def run(job,exe,action,report=print):
     else:
         cfg = json.loads(config_file.read_bytes())
     scene = cfg["scene"]
+    if action=="layout":
+        report("正在准备可编辑的三维场景，不渲染视频")
+        blender("build.py",job,"layout")
+        if cfg.get("assets"):
+            remember(job,cfg["assets"])
+        return
     if scene!="ride":
         theme = cfg.get("theme") or {"sunset":"porcelain","snow":"porcelain","rain":"ink"}.get(cfg["weather"],"midnight")
         opts = ["--scene",scene,"--motion",cfg["motion"],"--seconds",cfg["seconds"],

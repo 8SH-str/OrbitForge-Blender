@@ -1,27 +1,37 @@
-# OrbitForge 3 · 一句话制作 Blender 视频
+# OrbitForge 3.1 · 一句话制作 Blender 视频
 
 **[下载新版工作台与源码](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [看 6 秒林间下坡](docs/downhill.mp4) · [English](README.en.md) · [反馈](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
 ![OrbitForge 新手工作台，左侧输入描述，右侧预览镜头](docs/workbench.png)
 
-点击场景卡片可替换示例描述和画面。点击大图可以放大，按 Esc 返回。完成后点击 **播放成片**。
-
 ## 第一次使用
 
-1. Windows 上准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/) 和带 Tkinter 的 Python 3.10+。完整解压 ZIP，双击 **工作台.cmd**。首次使用可能需要选择 `blender.exe`。
-2. 点击 **林间骑行** 或写一句“第一人称骑山地车穿过清晨的薄雾森林，快速下坡”。选电脑横屏或手机竖屏，第一次建议选 **6 秒试拍**。
-3. 点 **先看预览**。骑行会展示开头、途中和结尾。满意后点 **生成视频**。修改描述后请重新预览。
-4. 点击 **打开文件夹**。骑行视频是 `ride.mp4`，三维工程是 `final.blend`，音效单独存放在 `ride.wav`。其他场景的文件名跟随场景或模型名称。
+1. Windows 上准备 [Blender 4.3.2](https://download.blender.org/release/Blender4.3/)、支持 OpenGL 3.3 的显卡和带 Tkinter 的 Python 3.10+。解压 ZIP，在目录中运行一次 `python -m pip install -r requirements.txt`。双击 **工作台.cmd**，如有提示，选择 `blender.exe`。
+2. 点击 **林间骑行** 或写一句“第一人称骑山地车穿过清晨的薄雾森林，快速下坡”。选横屏或竖屏，再选时长。
+3. 点 **打开实时预览**。首次打开需准备模型和三维工程。播放或拖动时间轴，拖动画面调整构图，滚轮调整远近，拖动亮度滑块看变化。预览使用简化的几何和光照，材质、阴影、天气及运动模糊以 Blender 最终渲染为准。
+4. 满意后点 **生成视频**，选择 **快速生成**、**高清画质** 或 **极致画质**，再点 **加入渲染队列**。任务会保存提交时的构图，之后继续修改不会影响已排队的视频。
 
-默认画质为 720p，点击设置可以更改画质、保存位置和 Blender 路径。骑行逐帧渲染需要额外的磁盘空间。生成工程后中断时，点 **继续骑行**，选择自己生成的任务文件夹。只补渲缺少或头尾损坏的图片。更改工程后请新建任务。
+## 项目和本地素材库
+
+- **我的项目** 可双击打开已保存的场景和构图。打开旧项目无需联网、重新选景或渲染。修改描述、画面方向或时长要重新建立预览。
+- Windows 有 E 盘时默认根目录为 `E:\OrbitForge`，其他情况使用用户目录下的 `OrbitForge`。可用 `ORBITFORGE_HOME` 指定根目录。项目保存在 `Projects`，成片默认保存在 `Videos`，队列和使用记录在 `Queue`。
+- **素材库** 列出模型、贴图、环境光、占用空间和使用项目数。选择已缓存的模型可点 **用模型制作转台**。再次选中相同素材时会校验文件，只下载缺失或损坏的文件。旧版缓存可复制到 `Library\PolyHaven`，也可设置 `ORBITFORGE_CACHE` 指向已有缓存。
+
+## 后台生成
+
+通过 NVIDIA 显存余量自动推荐画质，三档横屏分别为 768×432、1280×720 和 1920×1080，竖屏交换宽高。可手动选档。显存紧张时会减少采样或使用 CPU。显存读数来自 `nvidia-smi` 报告的第一张卡，无法读取时默认推荐高清画质。
+
+**任务队列** 按提交顺序逐个运行。开始出帧后显示剩余时间估计，合成时间另计。点 **暂停** 会等当前帧写完，再点 **继续 / 重试** 可保留完整帧。退出工作台后后台队列仍会运行，完成时弹出桌面提示。请保持电脑开机。重启后再打开工作台可恢复未完成的任务。
+
+渲染失败会自动用 CPU 重试一次，仍失败可查看任务文件夹的 `render.log`。不要修改排队工程和帧目录。可以在队列中播放成片或打开文件夹。骑行输出 `ride.mp4` 和 `ride.wav`，其他场景输出 `video.mp4`。三维工程为 `final.blend`。项目、快照和中间帧需要额外磁盘空间。
 
 ### Codex 与本地模式
 
-- 如需 Codex 协助，安装并登录 [Codex CLI](https://developers.openai.com/codex/cli/)，确保终端能执行 `codex login status`。检测到 CLI 后默认勾选，可手动关闭。使用会占用相应额度，并向 Codex 发送描述、候选素材名称及预览图。程序从临时目录以只读方式请求结构化参数，不执行模型返回的代码。
+- 如需 Codex 协助，安装并登录 [Codex CLI](https://developers.openai.com/codex/cli/)，确保终端能执行 `codex login status`。检测到 CLI 后默认勾选，可手动关闭。使用会占用相应额度，并向 Codex 发送描述和候选素材名称。程序从临时目录以只读方式请求结构化参数，不执行模型返回的代码。
 - **骑行**会选用真实扫描素材与程序化地形，组合泥路、树木、植被、天空和天气。预设包括日光、雾、夕阳、雨、雪。风声、胎噪根据速度和路面生成。车辆和手臂为简化模型，运动使用坡度、曲率与阻尼近似，未模拟全身、跳台或碰撞求解。
-- **物品展示**可让 Codex 从 Poly Haven 目录中选择一个匹配物品，例如“在摄影棚里旋转展示一只陶瓷花瓶”。仅支持带兼容 glTF 文件的模型。汽车、拱廊、风格化林道仍使用内置场景。Codex 可检查构图和曝光，最多修正一次并复查，无法保证任意描述都能实现。
+- **物品展示**可让 Codex 从 Poly Haven 目录中选择一个匹配物品，例如“在摄影棚里旋转展示一只陶瓷花瓶”。仅支持带兼容 glTF 文件的模型。汽车、拱廊、风格化林道仍使用内置场景。实时预览由你检查构图和曝光，无法保证任意描述都能实现。
 - **关闭 Codex** 可通过本地分类器选择场景。产品模式使用内置圆环。森林骑行首次仍需联网。若 Codex 连接失败，可以关闭勾选后重新预览。
-- 模型、纹理和环境光来自 [Poly Haven](https://polyhaven.com/)，许可为 [CC0](https://polyhaven.com/license)。项目使用 [Poly Haven API](https://polyhaven.com/our-api)，下载来源保存在任务目录的 `sources.json`。默认缓存为 `~/.cache/orbitforge/polyhaven`，可用 `ORBITFORGE_CACHE` 改位置。未随安装包分发原始素材。
+- 模型、纹理和环境光来自 [Poly Haven](https://polyhaven.com/)，许可为 [CC0](https://polyhaven.com/license)。项目使用 [Poly Haven API](https://polyhaven.com/our-api)，下载来源保存在任务目录的 `sources.json`。未随安装包分发原始素材。
 
 ## 高级工作台
 
@@ -138,7 +148,7 @@ blender -b --factory-startup --python-exit-code 1 -P orbitforge.py -- sample.stl
 
 ## 常见问题
 
-- **任务被中断了？** 在原命令末尾加上 `--skip-existing`，跳过已有完整输出的模型。未完成的视频会从第一帧开始。该选项只检查文件存在且非空，修改参数后请换用新目录。
+- **命令行批量任务被中断了？** 在原命令末尾加上 `--skip-existing`，跳过已有完整输出的模型。未完成的视频会从第一帧开始。该选项只检查文件存在且非空，修改参数后请换用新目录。
 - **同名文件冲突？** 默认保留原文件。换一个 `--out` 目录最简单。只想重新生成部分模型时，可以单独指定文件。
 - **想做透明背景视频？** 本工具的 MP4 不支持透明通道，`--transparent` 只能配合 `--still` 输出 PNG。
 - **找不到 Blender？** 可在 PowerShell 设置 `$env:BLENDER_EXE = 'D:\Blender\blender.exe'`，路径换成自己的，再运行启动器。

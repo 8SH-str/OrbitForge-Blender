@@ -19,7 +19,20 @@ def main():
     orbitforge.bpy = bpy
     orbitforge.configure(scene,opts)
     scene.cycles.max_bounces = 2
-    travel = trail.build(scene,cfg)
+    if cfg["scene"]=="ride":
+        travel = trail.build(scene,cfg)
+    else:
+        opts.scene,opts.motion,opts.seed = cfg["scene"],cfg["motion"],cfg["seed"]
+        opts.theme = cfg.get("theme") or {"sunset":"porcelain","snow":"porcelain","rain":"ink"}.get(cfg["weather"],"midnight")
+        if opts.scene=="studio":
+            path=cfg.get("assets",{}).get("paths",{}).get("subject")
+            palette=list(map(orbitforge.color,orbitforge.THEMES[opts.theme]))
+            orbitforge.import_model(Path(path) if path else None,palette,False)
+            orbitforge.studio(scene,palette,opts)
+        else:
+            import locations
+            locations.setup(scene,opts)
+        scene.view_settings.exposure=cfg.get("exposure",0)
     r = scene.render
     r.image_settings.file_format = "PNG"
     r.image_settings.compression = 12
@@ -33,9 +46,14 @@ def main():
             r.filepath = str(root/f"preview{i}.png")
             bpy.ops.render.render(write_still=True)
     else:
-        (root/"motion.json").write_text(json.dumps(travel),encoding="utf8")
+        if cfg["scene"]=="ride":
+            (root/"motion.json").write_text(json.dumps(travel),encoding="utf8")
+        if mode=="layout":
+            import viewport_export
+            viewport_export.export(scene,root/"viewport")
         bpy.ops.file.pack_all()
-        bpy.ops.wm.save_as_mainfile(filepath=str(root/"final.blend"),relative_remap=False)
+        name="scene.blend" if mode=="layout" else "final.blend"
+        bpy.ops.wm.save_as_mainfile(filepath=str(root/name),relative_remap=False)
 
 if __name__=="__main__":
     main()

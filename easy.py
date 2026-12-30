@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 from controls import BG, PANEL, BOX, EDGE, MINT, WHITE, MUTED, INK, Button, Toggle, font, icon, photo
 from movie import SCENES,write
 from studio import locate
+from workspace import Workspace, PROJECTS
 
 ROOT = Path(__file__).resolve().parent
 SUGGEST = {
@@ -21,10 +22,10 @@ SUGGEST = {
 }
 
 
-class Easy:
+class Easy(Workspace):
     def __init__(self,root):
         self.root = root
-        root.title("OrbitForge 3    ·    轻松创作")
+        root.title("OrbitForge 3.1    ·    轻松创作")
         root.configure(bg=BG)
         root.minsize(910,650)
         root.geometry(f"{min(1152,root.winfo_screenwidth()-36)}x{min(752,root.winfo_screenheight()-94)}")
@@ -32,7 +33,7 @@ class Easy:
         self.worker = self.job = self.approved = None
         self.state = tk.StringVar(value="先看预览，满意后再制作完整视频。")
         self.tool = tk.StringVar(value=locate())
-        self.base = tk.StringVar(value=str(ROOT/"renders"))
+        self.base = tk.StringVar(value=str(PROJECTS))
         self.ai = tk.BooleanVar(value=bool(shutil.which("codex")))
         self.vertical = tk.BooleanVar()
         self.duration = tk.IntVar(value=6)
@@ -48,6 +49,7 @@ class Easy:
         self.buttons = []
         self.output = None
         self.stopped = False
+        self.init_workspace()
 
         top = tk.Frame(root,bg=BG,height=64)
         top.pack(fill="x",padx=24)
@@ -62,8 +64,9 @@ class Easy:
         tk.Frame(top,bg=EDGE,height=18,width=1).pack(side="left")
         self.label(top,"轻松创作",14,MUTED).pack(side="left",padx=14)
         for title,cmd,name,width in [
-                ("设置",self.settings,"settings",76),("高级工作台",self.advanced,"tune",116),
-                ("继续骑行",self.resume,"resume",102),("打开文件夹",self.folder,"folder",116)]:
+                ("设置",self.settings,"settings",75),("高级",self.advanced,"tune",76),
+                ("任务队列",self.queue_panel,"resume",105),("我的项目",self.collection,"folder",107),
+                ("素材库",lambda:self.collection(True),"folder",95)]:
             Button(top,title,cmd,width,36,"ghost",name,13).pack(side="right",padx=2)
         tk.Frame(root,height=1,bg=EDGE).pack(fill="x")
         body=tk.Frame(root,bg=BG)
@@ -109,11 +112,11 @@ class Easy:
         field(self.hint,8,3,3)
         self.actions=tk.Frame(left,bg=PANEL)
         field(self.actions,10,9,17)
-        self.preview=Button(self.actions,"先看预览",self.try_shot,150,46,"primary","arrow",16)
+        self.preview=Button(self.actions,"打开实时预览",self.try_shot,150,46,"primary","arrow",16)
         self.finish=Button(self.actions,"生成视频",self.render,148,46,"primary","play",16)
         self.stop=Button(self.actions,"停止任务",self.cancel,120,46,"normal","stop")
         self.watch=Button(self.actions,"播放成片",self.play,120,46,"primary","play",16)
-        self.retry=Button(self.actions,"重新预览",self.try_shot,114,46,"normal")
+        self.retry=Button(self.actions,"返回选景",self.back,114,46,"normal")
         self.right=right=tk.Frame(body,bg=BG)
         right.grid(row=0,column=1,sticky="nsew",padx=(22,0))
         right.grid_columnconfigure(0,weight=1)
@@ -138,11 +141,10 @@ class Easy:
         details.pack_propagate(False)
         self.subtitle=self.label(details,"",13)
         self.subtitle.pack(side="left")
-        self.frames=tk.Frame(details,bg=BG)
-        self.frames.pack(side="right")
         self.context=self.label(details,"点击下方场景可替换描述",12)
         self.context.pack(side="right")
-        self.label(right,"试试这些场景",15,WHITE,True).grid(row=3,column=0,sticky="w",pady=(4,9))
+        self.templates=self.label(right,"试试这些场景",15,WHITE,True)
+        self.templates.grid(row=3,column=0,sticky="w",pady=(4,9))
         self.strip=strip=tk.Frame(right,bg=BG,height=120)
         strip.grid(row=4,column=0,sticky="ew")
         strip.grid_propagate(False)
@@ -170,7 +172,8 @@ class Easy:
         self.info.pack(side="left",fill="x",expand=True)
         self.progress=ttk.Progressbar(bottom,length=139,mode="indeterminate")
         self.path=self.cards[self.cover][1]
-        for var in [self.vertical,self.duration,self.ai,self.quality,self.base,self.tool]:
+        self.make_editor()
+        for var in [self.vertical,self.duration,self.ai,self.base,self.tool]:
             var.trace_add("write",self.changed)
         self.switch("idle")
         self.changed()
@@ -234,6 +237,9 @@ class Easy:
 
     def fit(self):
         self.photo_job=None
+        if self.live:
+            self.draw_live()
+            return
         w,h=self.stage.winfo_width()-2,self.stage.winfo_height()-2
         if min(w,h)>10 and self.path and self.path.is_file():
             self.image=photo(self.path,w,h)
@@ -249,16 +255,30 @@ class Easy:
         win=tk.Toplevel(self.root,bg=BG)
         win.title(self.caption["text"]+"  ·  "+self.badge["text"])
         w,h=self.root.winfo_screenwidth()-90,self.root.winfo_screenheight()-120
-        win.photo=photo(self.path,min(w,1440),min(h,920))
+        if self.live:
+            from PIL import ImageTk
+            win.photo=ImageTk.PhotoImage(self.current)
+        else:
+            win.photo=photo(self.path,min(w,1440),min(h,920))
         picture=tk.Label(win,bg=BG,image=win.photo,cursor="hand2")
         picture.pack()
         picture.bind("<Button-1>",lambda e:win.destroy())
         win.bind("<Escape>",lambda e:win.destroy())
 
+    def back(self):
+        self.leave_live()
+        self.approved=None
+        self.caption.config(text="场景示例")
+        self.show(self.cards[self.cover or "林间骑行"][1])
+        self.switch("idle")
+        self.changed()
+        self.state.set("上次构图已存入「我的项目」，下次可以接着调整。")
+
     def example(self,label):
         if self.worker:
             self.state.set("当前任务完成后即可切换场景。")
             return
+        self.leave_live()
         self.cover=label
         self.desc.delete("1.0","end")
         self.desc.insert("end","几何圆环产品转台展示" if label=="产品展示" and not self.ai.get() else SUGGEST[label])
@@ -284,8 +304,10 @@ class Easy:
             self.changed()
 
     def changed(self,*args):
+        if self.restore:
+            return
         self.sync()
-        self.hint.config(text="开启后会发送描述和预览图，使用 Codex 额度。\n森林素材首次使用时需要联网下载。" if self.ai.get()
+        self.hint.config(text="开启后会发送描述，使用 Codex 额度。\n森林素材首次使用时需要联网下载。" if self.ai.get()
                          else "本地匹配场景，不使用 Codex 额度。\n森林素材首次使用时需要联网下载。")
         if self.old_ai!=self.ai.get():
             self.old_ai=self.ai.get()
@@ -300,6 +322,7 @@ class Easy:
         if self.worker:
             return
         if self.mode in ("ready","done") and self.approved and self.approved!=self.brief():
+            self.leave_live()
             self.switch("dirty")
             self.state.set("设置已更改。请重新预览，确认新画面后再生成。")
         if self.mode in ("idle","dirty"):
@@ -325,8 +348,6 @@ class Easy:
         self.progress.stop()
         self.progress.pack_forget()
         if mode in ("idle","dirty","error","preview"):
-            for widget in self.frames.winfo_children():
-                widget.destroy()
             self.context.pack(side="right")
         if mode in ("preview","final"):
             self.stop.pack(fill="x")
@@ -355,24 +376,22 @@ class Easy:
         window.transient(self.root)
         window.grab_set()
         for key,var,fn in [("Blender 程序",self.tool,filedialog.askopenfilename),
-                           ("视频保存位置",self.base,filedialog.askdirectory)]:
+                           ("视频保存位置",self.output_dir,filedialog.askdirectory)]:
             row=tk.Frame(window,bg=PANEL)
             row.pack(fill="x",padx=22,pady=(18,0))
             self.label(row,key,14,WHITE,True).pack(anchor="w",pady=(0,7))
             tk.Entry(row,textvariable=var,width=48,bg=BOX,fg=WHITE,insertbackground=MINT,bd=0,
                      font=font(14)).pack(side="left",fill="x",expand=True,ipady=7,padx=(0,8))
             Button(row,"浏览",lambda v=var,f=fn:v.set(f(parent=window) or v.get()),70,34).pack(side="right")
-        self.label(window,"画面清晰度",14,WHITE,True).pack(anchor="w",padx=22,pady=(22,8))
+        Button(window,"继续旧版骑行任务",self.resume,178,34).pack(anchor="w",padx=22,pady=(14,0))
         self.buttons=[item for item in self.buttons if item[0].winfo_exists()]
-        self.options(window,self.quality,[("快速试拍","draft",""),("标准 · 推荐","normal",""),
-                                         ("高清 · 较慢","high","")]).pack(fill="x",padx=22)
         Button(window,"完成",window.destroy,108,38,"primary").pack(anchor="e",padx=22,pady=22)
         window.bind("<Escape>",lambda e:window.destroy())
 
 
     def brief(self):
         return dict(text=self.desc.get("1.0","end").strip(),codex=self.ai.get(),
-                    seconds=self.duration.get(),vertical=self.vertical.get(),quality=self.quality.get())
+                    seconds=self.duration.get(),vertical=self.vertical.get(),quality="normal")
 
     def ready(self):
         if self.worker:
@@ -384,28 +403,31 @@ class Easy:
             self.tool.set(path)
         return True
 
-    def try_shot(self):
+    def try_shot(self,asset_id=None):
         if not self.ready():
             return
         brief = self.brief()
+        if asset_id:
+            brief.update(text="产品转台展示 "+asset_id,codex=False,asset_id=asset_id)
         if not brief["text"]:
             self.state.set("写一句想拍的画面，或者点击一个例子。")
             return
         try:
+            self.leave_live()
             parent = Path(self.base.get()).resolve()
             parent.mkdir(exist_ok=True,parents=True)
             self.job = Path(tempfile.mkdtemp(prefix="Movie-",dir=parent))
             write(self.job/"brief.json",brief)
             self.approved = None
-            self.start("preview")
+            self.start("layout")
         except OSError as e:
             self.state.set(str(e))
 
     def render(self):
         if self.approved!=self.brief():
-            self.state.set("描述或设置已改变，请再点一次「先看预览」。")
+            self.state.set("描述或设置已改变，请再点一次「打开实时预览」。")
         elif self.ready():
-            self.start("final")
+            self.quality_picker()
 
     def resume(self):
         if not self.ready():
@@ -420,13 +442,12 @@ class Easy:
         if (job/"ride.mp4").exists():
             self.state.set("此任务已完成，视频就在该目录里。")
             return
+        self.leave_live()
         self.job = job
         self.approved = None
         self.caption.config(text="森林骑行")
         self.show(job/"preview0.png" if (job/"preview0.png").is_file() else self.cards["林间骑行"][1])
         self.subtitle.config(text="继续上次的骑行任务")
-        for widget in self.frames.winfo_children():
-            widget.destroy()
         self.context.pack_forget()
         self.start("final")
 
@@ -440,7 +461,7 @@ class Easy:
             self.worker = subprocess.Popen([sys.executable,"-X","utf8",str(ROOT/"movie.py"),
                                str(self.job),self.tool.get(),action],cwd=ROOT,stdout=log,
                                stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-        self.switch(action)
+        self.switch("preview" if action=="layout" else action)
         self.root.after(400,self.poll)
 
     def poll(self):
@@ -464,32 +485,13 @@ class Easy:
             self.switch("error")
             self.state.set("已停止当前任务。" if self.stopped else "生成失败。"+self.state.get()[:72]+"  请查看任务文件夹。")
             return
-        if self.action=="preview":
-            self.approved = json.loads((self.job/"brief.json").read_bytes())
-            cfg = json.loads((self.job/"config.json").read_bytes())
-            self.caption.config(text=SCENES[cfg["scene"]])
-            self.subtitle.config(text=("手机竖屏" if cfg["height"]>cfg["width"] else "电脑横屏")+
-                                 f"   ·   {cfg['seconds']} 秒")
-            self.context.pack_forget()
-            self.switch("ready")
-            self.state.set("预览完成。可以放大检查画面，满意后点「生成视频」。")
-            self.shots=[]
-            if cfg["scene"]=="ride":
-                for i,label in enumerate(["开头","途中","结尾"]):
-                    b=Button(self.frames,label,lambda j=i:self.select_shot(j),62,32,"option",size=13)
-                    b.pack(side="left",padx=2)
-                    self.shots.append(b)
-            self.select_shot(0)
-        else:
-            self.output=next((f for f in self.job.glob("*.mp4") if f.name!="encoding.mp4"),None)
-            self.switch("done")
-            self.state.set("视频已保存。点击「播放成片」查看，或从右上角打开文件夹。")
+        if self.action=="layout":
+            self.open_project(self.job)
+            return
+        self.output=next((f for f in self.job.glob("*.mp4") if f.name!="encoding.mp4"),None)
+        self.switch("done")
+        self.state.set("视频已保存。点击「播放成片」查看。")
         self.changed()
-
-    def select_shot(self,index):
-        self.show(self.job/f"preview{index}.png")
-        for i,button in enumerate(self.shots):
-            button.flag("selected",i==index)
 
     def folder(self):
         folder = self.job or Path(self.base.get()).resolve()
@@ -514,6 +516,7 @@ class Easy:
     def close(self):
         if self.worker and not messagebox.askyesno("退出","停止本次生成并关闭工作台？"):
             return
+        self.leave_live()
         self.cancel()
         self.root.destroy()
 
