@@ -1,8 +1,10 @@
 # OrbitForge 3 · 一句话制作 Blender 视频
 
-**[下载 3.0 工作台与源码](https://github.com/8SH-str/OrbitForge-Blender/releases/download/v3.0.0/OrbitForge-3.0.0.zip) · [看 6 秒林间下坡](docs/downhill.mp4) · [English](README.en.md) · [反馈](https://github.com/8SH-str/OrbitForge-Blender/issues)**
+**[下载新版工作台与源码](https://github.com/8SH-str/OrbitForge-Blender/archive/refs/heads/main.zip) · [看 6 秒林间下坡](docs/downhill.mp4) · [English](README.en.md) · [反馈](https://github.com/8SH-str/OrbitForge-Blender/issues)**
 
-![第一人称山地车沿晨雾林道下坡，画面下方可见车把和手套](docs/ride.png)
+![OrbitForge 新手工作台，左侧输入描述，右侧预览镜头](docs/workbench.png)
+
+点击场景卡片可替换示例描述和画面。点击大图可以放大，按 Esc 返回。完成后点击 **播放成片**。
 
 ## 第一次使用
 
@@ -11,7 +13,7 @@
 3. 点 **先看预览**。骑行会展示开头、途中和结尾。满意后点 **生成视频**。修改描述后请重新预览。
 4. 点击 **打开文件夹**。骑行视频是 `ride.mp4`，三维工程是 `final.blend`，音效单独存放在 `ride.wav`。其他场景的文件名跟随场景或模型名称。
 
-默认画质为 720p，点击设置可以更改画质、保存位置和 Blender 路径。骑行逐帧渲染需要额外的磁盘空间。生成工程后中断时，点 **继续上次骑行**，选择自己生成的任务文件夹。只补渲缺少或头尾损坏的图片。更改工程后请新建任务。
+默认画质为 720p，点击设置可以更改画质、保存位置和 Blender 路径。骑行逐帧渲染需要额外的磁盘空间。生成工程后中断时，点 **继续骑行**，选择自己生成的任务文件夹。只补渲缺少或头尾损坏的图片。更改工程后请新建任务。
 
 ### Codex 与本地模式
 
