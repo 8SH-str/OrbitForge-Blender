@@ -276,7 +276,7 @@ def main(args):
         if args.skip_existing and all(f.is_file() and f.stat().st_size for f in targets):
             print("Skipping:", output)
             continue
-        if not args.overwrite and any(f.exists() for f in targets):
+        if not args.overwrite and any(f.exists() or f.is_symlink() for f in targets):
             raise FileExistsError(f"output exists for {name}, use a new --out or --overwrite to replace")
         jobs.append((path, output, project))
 

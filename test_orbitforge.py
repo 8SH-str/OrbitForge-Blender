@@ -16,6 +16,19 @@ class Arguments(unittest.TestCase):
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             app.options(args)
 
+    def test_dangling_output_link_is_not_free_space(self):
+        with tempfile.TemporaryDirectory() as folder:
+            link = Path(folder) / "ribbon.blend"
+            try:
+                link.symlink_to("missing.blend")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(str(exc))
+            for mode in ([], ["--skip-existing"]):
+                args = app.options(["--out", folder, "--blend", "--dry-run", *mode])
+                with self.assertRaises(FileExistsError):
+                    app.main(args)
+            self.assertTrue(link.is_symlink())
+
     def test_late_conflict_stops_before_blender(self):
         with tempfile.TemporaryDirectory() as folder:
             a, b = [Path(folder) / name for name in ("a.obj", "b.obj")]
