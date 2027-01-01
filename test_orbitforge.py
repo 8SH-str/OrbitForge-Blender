@@ -16,6 +16,14 @@ class Arguments(unittest.TestCase):
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             app.options(args)
 
+    def test_nonfinite_camera_settings_fail_during_preflight(self):
+        for option in ("--pitch", "--exposure"):
+            for value in ("nan", "inf", "-inf", "1e999"):
+                with self.subTest(option=option, value=value):
+                    self.reject("--dry-run", f"{option}={value}")
+        args = app.options(["--pitch=-4.5", "--exposure=0.25"])
+        self.assertEqual((args.pitch, args.exposure), (-4.5, 0.25))
+
     def test_dangling_output_link_is_not_free_space(self):
         with tempfile.TemporaryDirectory() as folder:
             link = Path(folder) / "ribbon.blend"

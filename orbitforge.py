@@ -64,6 +64,9 @@ def options(argv):
         p.error("fps 1..120, seconds (0,3600], samples 1..4096 required")
     if not 0 <= a.elevation <= 89:
         p.error("elevation must be in [0,89]")
+    for option in ("exposure", "pitch"):
+        if not math.isfinite(getattr(a, option)):
+            p.error(f"--{option} must be finite")
     a.frames = round(a.fps * a.seconds)
     if a.frames < 2:
         p.error("choose a duration containing at least two frames")
