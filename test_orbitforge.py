@@ -88,6 +88,10 @@ class Arguments(unittest.TestCase):
         self.assertEqual(app.options(["--seconds", "2.5", "--fps", "30"]).frames, 75)
 
     def test_pasted_dimensions(self):
+        for size in ("１０８０Ｘ１９２０", "1080 * 1920", "1080＊1920"):
+            dims = app.options(["--size", size])
+            self.assertEqual((dims.width, dims.height), (1080, 1920))
+        self.reject("--size", "1081*1920")
         a = app.options(["--size", "1080 × 1920"])
         self.assertEqual((a.width, a.height), (1080, 1920))
         self.reject("--size", "1081×1920")
